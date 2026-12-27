@@ -241,7 +241,13 @@ impl Farm {
             2 => Action::Milk,
             3 => Action::Mill,
             4 => Action::Bake,
-            5 => Action::Sell,
+            5 => {
+                // Fill one order before selling the remaining stock.
+                let accepted = !self.order && self.act(Action::Order);
+                let delivered = self.bread > 0 && self.act(Action::Order);
+                let sold = self.act(Action::Sell);
+                return accepted || delivered || sold;
+            }
             6 => Action::Eggs,
             _ => return false,
         };
@@ -456,6 +462,49 @@ mod tests {
     }
 
     #[test]
+    fn seller_accepts_orders_without_bread_and_sells_only_the_surplus() {
+        let mut farm = Farm {
+            rooms: 1,
+            coins: HIRE_COSTS[5],
+            wheat: 3,
+            flour: 2,
+            ..Farm::default()
+        };
+        assert!(farm.act(Hire(5)));
+        farm.tick(6.0);
+        assert!(farm.order);
+        assert_eq!((farm.wheat, farm.flour, farm.coins), (2, 1, 4));
+        farm.tick(6.0);
+        assert!(farm.order);
+        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (0, 4, 2));
+
+        assert!(farm.act(Bake) && farm.act(Mill) && farm.act(Bake));
+        farm.tick(6.0);
+        assert!(!farm.order);
+        assert_eq!((farm.bread, farm.orders_done), (0, 1));
+        assert_eq!((farm.coins, farm.glasses), (4 + 12 + 6, 3));
+        farm.tick(6.0);
+        assert!(farm.order);
+        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (1, 22, 3));
+    }
+
+    #[test]
+    fn overlapping_seller_and_generalist_shifts_pay_for_each_loaf_once() {
+        let mut farm = Farm {
+            rooms: 2,
+            staff: [false, false, false, false, false, true, true],
+            time: 6.0,
+            next_task: 5,
+            bread: 1,
+            glasses: MAX_GLASSES,
+            ..Farm::default()
+        };
+        farm.tick(6.0);
+        assert_eq!((farm.bread, farm.orders_done), (0, 1));
+        assert_eq!((farm.coins, farm.glasses), (18, MAX_GLASSES));
+    }
+
+    #[test]
     fn specialists_and_generalist_can_run_the_production_chain() {
         let mut farm = Farm {
             rooms: 6,
@@ -464,21 +513,25 @@ mod tests {
             ..Farm::default()
         };
         farm.tick(6.0);
-        assert_eq!((farm.bread, farm.coins, farm.orders_done), (1, 3, 0));
+        assert_eq!((farm.bread, farm.coins, farm.orders_done), (0, 15, 1));
+        assert!(!farm.order);
         assert_eq!(farm.plots[0], Plot::Growing(Wheat, 0.0));
 
         let mut solo = Farm {
             rooms: 1,
-            order: true,
             ..Farm::default()
         };
         solo.staff[6] = true;
         let initial = solo.plots;
         solo.tick(6.0);
         assert_eq!(solo.plots[4], initial[4]);
-        solo.tick(78.0);
-        assert_eq!((solo.bread, solo.coins, solo.eggs), (1, 3, 1));
-        assert!(solo.act(Order));
+        solo.tick(54.0);
+        assert_eq!((solo.bread, solo.coins, solo.orders_done), (1, 0, 0));
+        solo.tick(12.0);
+        assert_eq!((solo.bread, solo.coins, solo.orders_done), (0, 15, 1));
+        assert!(!solo.order);
+        solo.tick(12.0);
+        assert_eq!(solo.eggs, 1);
     }
 
     #[test]
@@ -500,7 +553,9 @@ mod tests {
         assert!(skip.act(Skip));
         assert_eq!(skip, frames);
         assert_eq!((skip.time, skip.day, skip.glasses), (315.0, 2, 5));
-        assert!(skip.bread > 0 && skip.coins > 20 && skip.valid());
+        assert!(skip.orders_done > 1 && skip.coins >= 12 * skip.orders_done);
+        assert_eq!(skip.bread, 0);
+        assert!(skip.valid());
         skip.glasses = 0;
         let snapshot = skip.clone();
         assert!(!skip.act(Skip));
