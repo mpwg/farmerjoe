@@ -29,7 +29,7 @@ if [[ -n "${JAVA_HOME:-}" ]]; then
 elif [[ -d /opt/homebrew/opt/openjdk/bin ]]; then
     export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
 fi
-for command_name in cargo javac java keytool zip unzip xmllint; do
+for command_name in cargo rustc java keytool zip unzip xmllint; do
     command -v "$command_name" >/dev/null || fail "Werkzeug fehlt: $command_name"
 done
 
@@ -38,7 +38,7 @@ api="$(xmllint --xpath 'string(/manifest/uses-sdk/@*[local-name()="minSdkVersion
 target=aarch64-linux-android
 llvm="$ndk/toolchains/llvm/prebuilt/$host/bin"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$llvm/$target$api-clang"
-for item in "$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER" "$platform" "$tools"/{aapt2,d8,zipalign,apksigner} "$llvm"/{llvm-nm,llvm-readelf}; do
+for item in "$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER" "$platform" "$tools"/{aapt2,zipalign,apksigner} "$llvm"/{llvm-nm,llvm-readelf}; do
     [[ -f "$item" ]] || fail "Android-Werkzeug fehlt: $item (siehe android/README.md)."
 done
 
@@ -60,10 +60,8 @@ version="$(cargo pkgid --locked | sed 's/.*[#@]//')"
 "$tools/aapt2" compile --dir android/res -o "$work/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest "$manifest" --version-name "$version" \
     -o "$work/base.apk" "$work/resources.zip"
-javac --release 17 -encoding UTF-8 -classpath "$platform" -d "$work/classes" android/*.java
-javac --release 17 -encoding UTF-8 -classpath "$work/classes" -d "$work/tests" android/tests/*.java
-java -cp "$work/classes:$work/tests" at.mat.farmerjoe.SaveDataTest
-"$tools/d8" --release --lib "$platform" --min-api "$api" --output "$work" "$work"/classes/at/mat/farmerjoe/*.class
+rustc --edition 2024 --test android/transfer.rs -o "$work/transfer-tests"
+"$work/transfer-tests"
 
 # Feste ZIP-Zeitstempel. Android lädt das unkomprimierte .so direkt aus dem APK.
 entry=lib/arm64-v8a/libfarmerjoe.so
@@ -71,8 +69,8 @@ mkdir -p "$work/lib/arm64-v8a"
 cp "$library" "$work/$entry"
 (
     cd "$work"
-    touch -t 200001010000 classes.dex "$entry"
-    zip -q -0 -X base.apk classes.dex "$entry"
+    touch -t 200001010000 "$entry"
+    zip -q -0 -X base.apk "$entry"
 )
 "$tools/zipalign" -P 16 4 "$work/base.apk" "$work/aligned.apk"
 
@@ -89,10 +87,13 @@ apk="$work/FarmerJoes.apk"
 "$tools/apksigner" -J-enable-native-access=ALL-UNNAMED verify --verbose "$apk"
 "$tools/zipalign" -c -P 16 4 "$apk"
 unzip -p "$apk" "$entry" | cmp - "$library"
-unzip -p "$apk" classes.dex | cmp - "$work/classes.dex"
+entries="$(unzip -Z1 "$apk")"
+if grep -Eiq '\.(dex|class|jar|java|kt)$' <<<"$entries"; then
+    fail "Im nativen Paket wurde unerwarteter JVM-Code gefunden."
+fi
 info="$("$tools/aapt2" dump badging "$apk")"
 for field in "package: name='at.mat.farmerjoe'" "minSdkVersion:'28'" "native-code: 'arm64-v8a'" \
-    "launchable-activity: name='at.mat.farmerjoe.FarmerActivity'" \
+    "launchable-activity: name='android.app.NativeActivity'" \
     "uses-feature: name='android.hardware.vulkan.version' version='4194304'"; do
     grep -Fq "$field" <<<"$info" || fail "APK-Prüfung fehlgeschlagen: $field"
 done
