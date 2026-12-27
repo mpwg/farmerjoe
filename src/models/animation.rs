@@ -148,7 +148,7 @@ pub(super) struct Angle<T> {
 #[serde(deny_unknown_fields)]
 pub(super) struct JointSpec {
     #[serde(default)]
-    origin: Vec3,
+    pub(super) origin: Vec3,
     #[serde(default)]
     shift: BTreeMap<String, Vec3>,
     pitch: Option<Angle<String>>,
@@ -172,7 +172,6 @@ pub(super) struct Rig {
 struct Frame {
     origin: Vec3,
     basis: Mat3,
-    roll: f32,
 }
 
 pub(super) struct Pose {
@@ -185,8 +184,8 @@ impl Pose {
         let frame = &self.frames[joint];
         frame.origin + frame.basis * p
     }
-    pub(super) fn roll(&self, joint: usize) -> f32 {
-        self.frames[joint].roll
+    pub(super) fn basis(&self, joint: usize) -> Mat3 {
+        self.frames[joint].basis
     }
 }
 
@@ -310,7 +309,6 @@ impl Rig {
         frames[0] = Frame {
             origin,
             basis: root,
-            roll: 0.,
         };
         for (frame, joint) in frames[1..].iter_mut().zip(&self.joints) {
             let mut offset = joint.origin;
@@ -324,8 +322,8 @@ impl Rig {
                     Mat3::from_rotation_x(angle.rest + angle.gain * samples[angle.track]);
             }
             if let Some(angle) = &joint.roll {
-                frame.roll = angle.rest + angle.gain * samples[angle.track];
-                frame.basis *= Mat3::from_rotation_z(frame.roll);
+                frame.basis *=
+                    Mat3::from_rotation_z(angle.rest + angle.gain * samples[angle.track]);
             }
         }
         Pose { frames, blink }

@@ -7,7 +7,7 @@ mod animation;
 use crate::{assets, geo::Scene};
 use animation::{Blink, JointSpec, Pose, Rig, Track};
 use anyhow::{Context, Result, ensure};
-use glam::{Vec2, Vec3};
+use glam::{EulerRot, Mat3, Vec2, Vec3};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -57,31 +57,35 @@ impl Library {
     fn load() -> Result<Self> {
         let index: Index = assets::load(INDEX)?;
         ensure!(
-            index.version == 1 && index.axes == "X,Y up,Z" && index.angles == "rad" && index.time=="s",
+            index.version == 1
+                && index.axes == "X,Y up,Z"
+                && index.angles == "rad"
+                && index.time == "s",
             "{INDEX}: Ungültige Version, Achsen oder Einheiten"
         );
         let mut ids = BTreeSet::new();
-        let mut load = |Reference { id, path }: Reference, styles:&[String]| -> Result<_> {
+        let mut load = |Reference { id, path }: Reference, styles: &[String]| -> Result<_> {
             ensure!(
                 !id.is_empty() && ids.insert(id.clone()),
                 "{INDEX}: Doppelte oder leere Modellkennung {id}"
             );
             let file =
                 assets::load::<ModelFile>(&path).with_context(|| format!("{INDEX}: {id}"))?;
-            file.compile(&id, styles).with_context(|| format!("{path}: {id}"))
+            file.compile(&id, styles)
+                .with_context(|| format!("{path}: {id}"))
         };
         Ok(Self {
             buildings: index
                 .buildings
                 .into_iter()
-                .map(|building|load(building,&[]))
+                .map(|building| load(building, &[]))
                 .collect::<Result<_>>()?,
-            cow: load(index.cow,&[])?,
-            hen: load(index.hen,&[])?,
-            fox: load(index.fox,&[])?,
-            farmer: load(index.farmer,&index.staff)?,
-            carrier: load(index.carrier,&index.staff)?,
-            customer: load(index.customer,&index.customers)?,
+            cow: load(index.cow, &[])?,
+            hen: load(index.hen, &[])?,
+            fox: load(index.fox, &[])?,
+            farmer: load(index.farmer, &index.staff)?,
+            carrier: load(index.carrier, &index.staff)?,
+            customer: load(index.customer, &index.customers)?,
         })
     }
 }
@@ -129,7 +133,7 @@ struct PartSpec {
     styles: Vec<String>,
     eyes: Option<Eyes>,
     #[serde(flatten)]
-    shape: Shape<Location, String>,
+    shape: Shape,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
@@ -146,38 +150,38 @@ enum Location {
     Joint(String, Vec3),
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
-enum Shape<P, C> {
+enum Shape {
     Shadow {
-        at: P,
+        at: Location,
         extent: Vec2,
     },
     Ball {
-        at: P,
+        at: Location,
         size: Vec3,
-        material: C,
+        material: String,
         #[serde(default)]
         billboard: Vec3,
     },
     Box {
-        at: P,
+        at: Location,
         size: Vec3,
-        material: C,
+        material: String,
         #[serde(default)]
         angles: Vec3,
     },
     Tube {
-        from: P,
-        to: P,
+        from: Location,
+        to: Location,
         radii: Vec2,
-        material: C,
+        material: String,
     },
     Triangle {
-        a: P,
-        b: P,
-        c: P,
-        material: C,
+        a: Location,
+        b: Location,
+        c: Location,
+        material: String,
     },
 }
 
@@ -199,9 +203,17 @@ struct Point {
     local: Vec3,
 }
 
+enum Geometry {
+    Shadow(Point, Vec2),
+    Ball(Point, Vec3, u32, Vec3),
+    Box(Point, Mat3, u32),
+    Tube(Point, Point, Vec2, u32),
+    Triangle(Point, Point, Point, u32),
+}
+
 struct Part {
     eyes: Option<Eyes>,
-    shape: Shape<Point, u32>,
+    shape: Geometry,
 }
 
 struct Model {
@@ -237,7 +249,7 @@ fn color(materials: &Palette, name: &str) -> Result<u32> {
 }
 
 impl ModelFile {
-    fn compile(mut self, id: &str, order:&[String]) -> Result<Model> {
+    fn compile(mut self, id: &str, order: &[String]) -> Result<Model> {
         ensure!(
             self.version == 1 && self.units == "m" && self.id == id,
             "Ungültige Kennung, Version oder Einheit"
@@ -285,16 +297,21 @@ impl ModelFile {
                 }
             }
             ensure!(!parts.is_empty(), "Leere Variante {}", style.id);
-            variants.insert(style.id,parts);
+            variants.insert(style.id, parts);
         }
         // Gameplay refers to slots. Only the index decides which appearance
         // fills a slot, so reordering style definitions never changes a save.
-        let styles=if order.is_empty(){
-            ensure!(variants.len()==1,"Erwartet genau eine Variante");
+        let styles = if order.is_empty() {
+            ensure!(variants.len() == 1, "Erwartet genau eine Variante");
             variants.into_values().collect()
-        }else{
-            order.iter().map(|name| variants.remove(name)
-                .with_context(||format!("{INDEX}: unbekannte oder doppelte Variante {name}")))
+        } else {
+            order
+                .iter()
+                .map(|name| {
+                    variants.remove(name).with_context(|| {
+                        format!("{INDEX}: unbekannte oder doppelte Variante {name}")
+                    })
+                })
                 .collect::<Result<_>>()?
         };
         let smoke = if let Some(s) = self.smoke {
@@ -314,16 +331,17 @@ impl ModelFile {
             None
         };
         let rig = Rig::compile(self.tracks, self.joints, self.blink)?;
-        Ok(Model { heading:self.heading,rig, styles, smoke })
+        Ok(Model {
+            heading: self.heading,
+            rig,
+            styles,
+            smoke,
+        })
     }
 }
 
-impl Shape<Location, String> {
-    fn bind(
-        &self,
-        joints: &BTreeMap<String, JointSpec>,
-        colors: &Palette,
-    ) -> Result<Shape<Point, u32>> {
+impl Shape {
+    fn bind(&self, joints: &BTreeMap<String, JointSpec>, colors: &Palette) -> Result<Geometry> {
         let point = |p: &Location| -> Result<Point> {
             let (joint, local) = match p {
                 Location::Local(local) => (0, *local),
@@ -344,10 +362,7 @@ impl Shape<Location, String> {
                     extent.is_finite() && extent.min_element() > 0.,
                     "Ungültige Schattenfläche"
                 );
-                Shape::Shadow {
-                    at: point(at)?,
-                    extent: *extent,
-                }
+                Geometry::Shadow(point(at)?, *extent)
             }
             Self::Ball {
                 at,
@@ -359,12 +374,7 @@ impl Shape<Location, String> {
                     size.is_finite() && size.min_element() > 0. && billboard.is_finite(),
                     "Ungültige Kugel"
                 );
-                Shape::Ball {
-                    at: point(at)?,
-                    size: *size,
-                    material: color(colors, material)?,
-                    billboard: *billboard,
-                }
+                Geometry::Ball(point(at)?, *size, color(colors, material)?, *billboard)
             }
             Self::Box {
                 at,
@@ -376,12 +386,12 @@ impl Shape<Location, String> {
                     size.is_finite() && size.min_element() > 0. && angles.is_finite(),
                     "Ungültiger Quader"
                 );
-                Shape::Box {
-                    at: point(at)?,
-                    size: *size,
-                    material: color(colors, material)?,
-                    angles: *angles,
-                }
+                let rotation = Mat3::from_euler(EulerRot::XYZ, angles.x, angles.y, angles.z);
+                Geometry::Box(
+                    point(at)?,
+                    rotation * Mat3::from_diagonal(*size),
+                    color(colors, material)?,
+                )
             }
             Self::Tube {
                 from,
@@ -394,62 +404,41 @@ impl Shape<Location, String> {
                     from != to && radii.is_finite() && radii.x > 0. && radii.y >= 0.,
                     "Ungültiger Kegelstumpf"
                 );
-                Shape::Tube {
-                    from,
-                    to,
-                    radii: *radii,
-                    material: color(colors, material)?,
-                }
+                Geometry::Tube(from, to, *radii, color(colors, material)?)
             }
             Self::Triangle { a, b, c, material } => {
                 let (a, b, c) = (point(a)?, point(b)?, point(c)?);
                 ensure!(a != b && b != c && a != c, "Ungültiges Dreieck");
-                Shape::Triangle {
-                    a,
-                    b,
-                    c,
-                    material: color(colors, material)?,
+                if a.joint == b.joint && b.joint == c.joint {
+                    let area = (b.local - a.local)
+                        .cross(c.local - a.local)
+                        .length_squared();
+                    ensure!(area.is_finite() && area > 0., "Dreieck ohne Fläche");
                 }
+                Geometry::Triangle(a, b, c, color(colors, material)?)
             }
         })
     }
 }
 
-impl Shape<Point, u32> {
-    fn draw(&self, scene: &mut Scene, pose: &Pose, yaw: f32) {
+impl Geometry {
+    fn draw(&self, scene: &mut Scene, pose: &Pose) {
         let p = |v: Point| pose.point(v.joint, v.local);
         match *self {
-            Self::Shadow { at, extent } => {
+            Self::Shadow(at, extent) => {
                 let center = p(at);
                 scene.shade(center.x, center.z, extent.x, extent.y)
             }
-            Self::Ball {
-                at,
-                size,
-                material,
-                billboard,
-            } => scene.ball((p(at) + billboard).into(), size.into(), material),
-            Self::Box {
-                at,
-                size,
-                material,
-                angles,
-            } => {
-                let ry = angles.y + yaw;
-                let rz = angles.z + pose.roll(at.joint);
-                if angles.x == 0. && ry == 0. && rz == 0. {
-                    scene.cube(p(at).into(), size.into(), material);
-                } else {
-                    scene.rotated(p(at).into(), size.into(), angles.x, ry, rz, material);
-                }
+            Self::Ball(at, size, material, billboard) => {
+                scene.ball((p(at) + billboard).into(), size.into(), material)
             }
-            Self::Tube {
-                from,
-                to,
-                radii,
-                material,
-            } => scene.tube(p(from).into(), p(to).into(), radii.x, radii.y, material),
-            Self::Triangle { a, b, c, material } => {
+            Self::Box(at, basis, material) => {
+                scene.oriented(p(at).into(), pose.basis(at.joint) * basis, material)
+            }
+            Self::Tube(from, to, radii, material) => {
+                scene.tube(p(from).into(), p(to).into(), radii.x, radii.y, material)
+            }
+            Self::Triangle(a, b, c, material) => {
                 scene.triangle(p(a).into(), p(b).into(), p(c).into(), material)
             }
         }
@@ -459,14 +448,14 @@ impl Shape<Point, u32> {
 impl Model {
     fn draw(&self, scene: &mut Scene, [x, z]: [f32; 2], yaw: f32, walk: f32, t: f32, kind: u8) {
         let variant = usize::from(kind);
-        let yaw=self.heading+yaw;
+        let yaw = self.heading + yaw;
         let pose = self
             .rig
-            .sample(Vec3::X*x + Vec3::Z*z, yaw, walk, t, variant as f32);
+            .sample(Vec3::X * x + Vec3::Z * z, yaw, walk, t, variant as f32);
         let eyes = if pose.blink { Eyes::Closed } else { Eyes::Open };
         for part in &self.styles[variant] {
             if part.eyes.is_none_or(|e| e == eyes) {
-                part.shape.draw(scene, &pose, yaw);
+                part.shape.draw(scene, &pose);
             }
         }
         if let Some((smoke, paint)) = &self.smoke {
@@ -489,7 +478,7 @@ pub fn carrier(s: &mut Scene, x: f32, z: f32, yaw: f32, walk: f32, t: f32, kind:
     library().carrier.draw(s, [x, z], yaw, walk, t, kind);
 }
 pub fn customer(s: &mut Scene, x: f32, z: f32, yaw: f32, walk: f32, t: f32, kind: u8) {
-    let customer=&library().customer;
+    let customer = &library().customer;
     customer.draw(s, [x, z], yaw, walk, t, kind % customer.styles.len() as u8);
 }
 pub fn cow(s: &mut Scene, x: f32, z: f32, t: f32) {
@@ -503,4 +492,78 @@ pub fn fox(s: &mut Scene, x: f32, z: f32, t: f32) {
 }
 pub fn building(s: &mut Scene, x: f32, z: f32, kind: u8, t: f32) {
     library().buildings[usize::from(kind)].draw(s, [x, z], 0., 0., t, 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render(model: &Model, kind: u8, t: f32) -> Vec<f32> {
+        let map = crate::level::scene();
+        let mut scene = Scene::default();
+        model.draw(&mut scene, map.spawn.into(), map.heading, 1., t, kind);
+        scene
+            .sets
+            .iter()
+            .flat_map(|batch| bytemuck::cast_slice(batch).iter().copied())
+            .collect()
+    }
+
+    #[test]
+    fn all_styles_produce_finite_repeatable_poses() -> Result<()> {
+        let data = Library::load()?;
+        for model in data.buildings.iter().chain([
+            &data.cow,
+            &data.hen,
+            &data.fox,
+            &data.farmer,
+            &data.carrier,
+            &data.customer,
+        ]) {
+            for kind in 0..model.styles.len() as u8 {
+                let pose = render(model, kind, 0.);
+                assert!(!pose.is_empty() && pose.iter().all(|v| v.is_finite()));
+                let next = render(model, kind, 1.);
+                assert!(next.iter().all(|v| v.is_finite()));
+                assert_eq!(pose, render(model, kind, 0.));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn changed_joint_data_changes_drawn_geometry() -> Result<()> {
+        let index = assets::load::<Index>(INDEX)?;
+        let mut copy = assets::load::<ModelFile>(&index.farmer.path)?;
+        let original = &library().farmer;
+        let pose = render(original, 0, 0.);
+        assert_ne!(pose, render(original, 0, 1.));
+        copy.joints.get_mut("head").unwrap().origin *= 2.;
+        let modified = copy.compile(&index.farmer.id, &index.staff)?;
+        assert_ne!(pose, render(&modified, 0, 0.));
+        assert_eq!(pose, render(original, 0, 0.));
+        Ok(())
+    }
+
+    #[test]
+    fn reject_invalid_geometry_and_missing_references() -> Result<()> {
+        let index = assets::load::<Index>(INDEX)?;
+        let check = |edit: fn(&mut ModelFile), expected: &str| -> Result<()> {
+            let mut file = assets::load::<ModelFile>(&index.farmer.path)?;
+            edit(&mut file);
+            let error = file
+                .compile(&index.farmer.id, &index.staff)
+                .err()
+                .expect("invalid model");
+            assert!(format!("{error:#}").contains(expected), "{error:#}");
+            Ok(())
+        };
+        check(|f| f.materials.clear(), "Material")?;
+        check(|f| f.joints.clear(), "Gelenk")?;
+        check(|f| f.tracks.clear(), "Animationsspur")?;
+        check(
+            |f| f.joints.get_mut("head").unwrap().origin.x = f32::INFINITY,
+            "head",
+        )
+    }
 }

@@ -2,6 +2,20 @@ use super::*;
 use crate::{level, market::Goods};
 
 #[test]
+fn touching_buttons_share_only_one_hit_at_the_seam() {
+    init().unwrap();
+    let mut c = Canvas::default();
+    let size = ui().panels.gate.key_size + ui().panels.gate.touch_growth;
+    let left = ui().panels.gate.keys.first;
+    let right = left + Vec2::X * size.x;
+    c.button(right, size, Cmd::ParentCode(1));
+    c.button(left, size, Cmd::ParentCode(0));
+    assert_eq!(c.hit((left + right) * 0.5), Some(Cmd::ParentCode(1)));
+    assert_eq!(c.hit(right + Vec2::X * size.x * 0.5), None);
+    assert_eq!(c.hit(left + Vec2::Y * size.y * 0.5), None);
+}
+
+#[test]
 fn guide_prioritizes_delivery_income_and_the_unpaid_balance() {
     let mut g = Game::default();
     assert_eq!(next_station(&g), Some(Station::Coop));

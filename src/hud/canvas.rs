@@ -21,7 +21,7 @@ impl Canvas {
         self.buttons
             .iter()
             .rev()
-            .find(|(pos, half, _)| ((p - *pos).abs().cmple(*half)).all())
+            .find(|(pos, half, _)| p.cmpge(*pos - *half).all() && p.cmplt(*pos + *half).all())
             .map(|b| b.2)
     }
 
