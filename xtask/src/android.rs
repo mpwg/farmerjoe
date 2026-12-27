@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Gemeinsames ARM64-APK für Fire und Redmi. Anwendung und Werkzeuge sind getrennt.
 use crate::invoke;
 use std::{
@@ -9,43 +10,16 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-#[cfg(test)]
-#[path = "../../android/transfer.rs"]
-mod save_files;
-#[path = "transfer.rs"]
-mod transfer;
-
 const TARGET: &str = "aarch64-linux-android";
 const PLATFORM: &str = "platforms/android-37.2/android.jar";
 const LIB: &str = "lib/arm64-v8a/libfarmerjoe.so";
-const OUTPUT: &str = "dist/FarmerJoes.apk";
+const OUTPUT: &str = "dist/FarmerJoe.apk";
 
-pub fn run(args: &[String]) -> io::Result<()> {
-    match args {
-        [] => {
-            let tools = Tools::locate()?;
-            print!(
-                "{}",
-                invoke(Command::new("cargo").args([
-                    "test",
-                    "--locked",
-                    "--quiet",
-                    "-p",
-                    "xtask",
-                    "android::",
-                ]))?
-            );
-            let library = tools.build_library()?;
-            fs::create_dir_all("dist")?;
-            with_scratch(Path::new("dist"), |work| tools.package(&library, work))
-        }
-        [action, file] if matches!(action.as_str(), "push" | "pull") => {
-            transfer::copy(action, &env::current_dir()?.join(file))
-        }
-        _ => Err(Error::other(
-            "Aufruf: cargo xtask android [push|pull DATEI.json]",
-        )),
-    }
+pub fn run() -> io::Result<()> {
+    let tools = Tools::locate()?;
+    let library = tools.build_library()?;
+    fs::create_dir_all("dist")?;
+    with_scratch(Path::new("dist"), |work| tools.package(&library, work))
 }
 
 // Auf demselben Dateisystem wie das Ziel bleibt die abschließende Übergabe atomar.
@@ -235,6 +209,7 @@ impl Tools {
         let entries = invoke(Command::new("unzip").arg("-Z1").arg(&signed))?;
         let info = invoke(Command::new(aapt).args(["dump", "badging"]).arg(&signed))?;
         check_apk(&entries, &info)?;
+        check_assets(Path::new("assets"), &entries)?;
         let extracted = Command::new("unzip")
             .arg("-p")
             .arg(&signed)
@@ -303,6 +278,28 @@ impl Tools {
     }
 }
 
+// aapt2 kann Dateien anhand ihres Namens stillschweigend übergehen.
+fn check_assets(dir: &Path, entries: &str) -> io::Result<()> {
+    for item in fs::read_dir(dir)? {
+        let item = item?;
+        if item.file_name().as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
+        let path = item.path();
+        if item.file_type()?.is_dir() {
+            check_assets(&path, entries)?;
+        } else if item.file_type()?.is_file()
+            && !entries.lines().any(|entry| Path::new(entry) == path)
+        {
+            return Err(Error::other(format!(
+                "Datei fehlt im APK: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn check_segments(headers: &str) -> io::Result<()> {
     let mut found = false;
     for line in headers
@@ -344,6 +341,7 @@ fn check_apk(entries: &str, info: &str) -> io::Result<()> {
     }
     for field in [
         "package: name='at.mat.farmerjoe'",
+        "application-label:'Farmer Joe'",
         "minSdkVersion:'28'",
         "targetSdkVersion:'37'",
         "native-code: 'arm64-v8a'",
@@ -356,6 +354,18 @@ fn check_apk(entries: &str, info: &str) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+#[test]
+fn nested_assets_are_required_in_apk() -> io::Result<()> {
+    with_scratch(&env::temp_dir(), |dir| {
+        fs::create_dir(dir.join("art"))?;
+        let nested = dir.join("art/atlas.png");
+        fs::write(&nested, [])?;
+        fs::write(dir.join(".DS_Store"), [])?;
+        assert!(check_assets(dir, "assets/window.json").is_err());
+        check_assets(dir, &nested.to_string_lossy())
+    })
 }
 
 #[test]

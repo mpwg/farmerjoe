@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 mod android;
 mod macos;
 
@@ -10,14 +11,12 @@ fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("macos") if args.len() == 1 => macos::run(),
-        Some("android") => android::run(&args[1..]),
+        Some("android") if args.len() == 1 => android::run(),
         Some("all") if args.len() == 1 => {
             macos::run()?;
-            android::run(&[])
+            android::run()
         }
-        _ => Err(std::io::Error::other(
-            "cargo xtask macos | android [push|pull DATEI] | all",
-        )),
+        _ => Err(std::io::Error::other("cargo xtask macos | android | all")),
     }
 }
 

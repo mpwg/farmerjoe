@@ -19,7 +19,7 @@ const SHADOW: Color = [66, 35, 14, 108];
 pub struct Layout {
     version: u8,
     units: String,
-    viewport: Vec2,
+    pub(super) viewport: Vec2,
     pub margin: f32,
     pub gap: f32,
     pub inset: f32,

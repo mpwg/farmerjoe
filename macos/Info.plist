@@ -5,9 +5,9 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>de</string>
     <key>CFBundleDisplayName</key>
-    <string>Farmer Joe’s</string>
+    <string>Farmer Joe</string>
     <key>CFBundleName</key>
-    <string>Farmer Joe’s</string>
+    <string>Farmer Joe</string>
     <key>CFBundleExecutable</key>
     <string>farmerjoe</string>
     <key>CFBundleIconFile</key>
@@ -28,7 +28,5 @@
     <string>@MIN_OS@</string>
     <key>NSHighResolutionCapable</key>
     <true/>
-    <key>NSDownloadsFolderUsageDescription</key>
-    <string>Farmer Joe’s speichert und liest Spielstände zum Austausch mit dem Tablet im Ordner „Downloads/FarmerJoes“.</string>
 </dict>
 </plist>

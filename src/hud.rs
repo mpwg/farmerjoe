@@ -142,3 +142,24 @@ impl Hud {
         self.remaining = (self.remaining - dt).max(0.0);
     }
 }
+
+impl Hud {
+    pub fn joystick(&self, size: Vec2) -> (Vec2, f32) {
+        let scale = (size / self.layout.viewport).min_element();
+        let inset = scale * self.layout.play.joystick * 0.5;
+        (
+            Vec2::new(inset, size.y - inset),
+            inset - self.layout.margin * scale,
+        )
+    }
+    pub fn draw_stick(&self, canvas: &mut Canvas, deflection: Vec2) {
+        let (p, r) = self.joystick(canvas.size);
+        let rim = Vec2::splat(2. * r);
+        canvas.disk(p, rim, [76, 49, 21, 145]);
+        canvas.disk(p, rim * 0.94, [255, 246, 214, 124]);
+        let center = p + deflection * r;
+        canvas.disk(center, rim * 0.45, layout::COCOA);
+        canvas.disk(center, rim * 0.42, layout::BUTTER);
+        canvas.disk(center, rim * 0.32, layout::CREAM);
+    }
+}

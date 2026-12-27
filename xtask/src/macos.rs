@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::invoke;
 use std::{fs, io, path::Path, process::Command};
 
-const APP: &str = "Farmer Joe’s.app";
+const APP: &str = "Farmer Joe.app";
 const PLIST: &str = include_str!("../../macos/Info.plist");
 
 fn icon(work: &Path, resources: &Path) -> io::Result<()> {
@@ -31,6 +32,9 @@ fn copy_assets(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir(to)?;
     for item in fs::read_dir(from)? {
         let item = item?;
+        if item.file_name().as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
         let target = to.join(item.file_name());
         if item.file_type()?.is_dir() {
             copy_assets(&item.path(), &target)?;
