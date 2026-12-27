@@ -30,7 +30,6 @@ impl Game {
         } else if let Some(i) = farm.field_at(index, self.joe) {
             plot.fields[i].tend(&mut self.load, index, capacity, farm.growth(index));
         }
-        plot.return_unused(&mut self.load);
     }
 }
 
@@ -95,7 +94,7 @@ impl Field {
 }
 
 impl Plot {
-    fn return_unused(&self, load: &mut Load) {
+    pub(super) fn return_unused(&self, load: &mut Load) {
         let job = match load {
             Load::Seeds(..) => 1,
             Load::Water(_) => 2,

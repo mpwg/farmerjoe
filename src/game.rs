@@ -218,7 +218,7 @@ impl Game {
 
     pub fn offline(&mut self, farm: &Farm, seconds: u64) -> u64 {
         let before = self.money;
-        // No player input, station visits or inventory changes during absence.
+        // No player movement or station visits during absence.
         for _ in 0..seconds.min(MAX_OFFLINE) * HZ {
             self.simulate(farm, TICK);
         }
@@ -241,6 +241,10 @@ impl Game {
             plot.work(farm, i, dt);
             let revenue = plot.trade(dt).saturating_mul(farm.plots[i].value);
             self.money = self.money.saturating_add(revenue);
+        }
+        // A helper can finish the last job in the same tick, even during absence.
+        if matches!(self.load, Load::Water(_) | Load::Seeds(..)) {
+            self.plots[self.current(farm)].return_unused(&mut self.load);
         }
     }
 

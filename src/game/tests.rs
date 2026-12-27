@@ -341,3 +341,36 @@ fn an_unattended_team_finishes_the_same_work_online_and_offline() {
     assert_eq!(away.plots[p].fields, running.plots[p].fields);
     assert_eq!(away.plots[p].workers, running.plots[p].workers);
 }
+
+fn last_watering(farm: &Farm) -> Game {
+    let mut game = Game::new(farm);
+    let p = game.current(farm);
+    let plot = &mut game.plots[p];
+    plot.fields.fill(Field::Empty);
+    plot.fields[0] = Field::Seeded(2);
+    plot.sold = farm.plots[p].unlock[2];
+    plot.workers[2] = Some(Worker {
+        pos: farm.field(p, 0),
+        load: Load::Water(2),
+    });
+    game.load = Load::Water(10);
+    game
+}
+
+#[test]
+fn the_last_helper_watering_releases_joes_spare_bucket_immediately() {
+    let farm = farm();
+    let mut game = last_watering(&farm);
+    let p = game.current(&farm);
+    game.step(&farm, TICK, None);
+    assert!(matches!(game.plots[p].fields[0], Field::Growing(_)));
+    assert_eq!(game.load, Load::Empty);
+}
+
+#[test]
+fn returning_after_the_last_helper_watering_leaves_hands_free() {
+    let farm = farm();
+    let mut game = last_watering(&farm);
+    game.offline(&farm, 1);
+    assert_eq!(game.load, Load::Empty);
+}
