@@ -130,6 +130,29 @@ pub struct Sale {
 }
 
 impl Scene {
+    fn station_badge(&self, pos: Vec2, size: Vec2, stock: bool) -> (Vec2, Vec2) {
+        let center = pos + Vec2::Y * size.y * self.supply_label * 0.5;
+        let bounds = if stock {
+            self.badge
+        } else {
+            Vec2::splat(self.badge.y * 1.33)
+        };
+        (center, bounds)
+    }
+
+    pub fn destination(&self, f: &Farm, i: usize, at: Vec2) -> Vec2 {
+        for (pos, size, stock) in [
+            (f.seeds(i), self.shed, false),
+            (f.well(i), self.well, false),
+            (f.stand(i), self.stand, true),
+        ] {
+            let (badge, bounds) = self.station_badge(pos, size, stock);
+            if (at - badge).abs().cmple(bounds * 0.5).all() {
+                return pos;
+            }
+        }
+        at
+    }
     pub fn new(bytes: &[u8], farm: &Farm, canvas: &Canvas) -> Result<Self> {
         let scene: Self = serde_json::from_slice(bytes).context("scene.json")?;
         scene.validate(farm, canvas).context("scene.json")?;

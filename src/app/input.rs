@@ -148,7 +148,8 @@ impl App {
                 if self.input.gesture == Gesture::Tap {
                     self.input.sketch.clear();
                 }
-                if self.save.game.owned_at(&self.farm, at).is_some() {
+                if let Some(i) = self.save.game.owned_at(&self.farm, at) {
+                    let at = self.scene.destination(&self.farm, i, at);
                     let route = &mut self.input.sketch;
                     if route
                         .back()

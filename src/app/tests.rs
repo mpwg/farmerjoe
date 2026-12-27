@@ -234,3 +234,44 @@ fn changing_assets_moves_the_start_and_checks_missing_sprite_references() {
     let message = format!("{e:#}");
     assert!(message.contains("scene.json") && message.contains("missing_apple"));
 }
+
+// Physical sample points in the captured starting view. Deliberately independent
+// of the renderer's world-to-screen conversion. The fixtures omit the title bar.
+fn press_icon(app: &mut App, name: &str, id: u64) {
+    let capture: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../tests/fixtures/mac.json")).unwrap();
+    let size: Vec2 = serde_json::from_value(capture["viewport"].clone()).unwrap();
+    let point: Vec2 = serde_json::from_value(capture[name].clone()).unwrap();
+    let p = point / size * app.canvas.size;
+    app.draw();
+    app.pointer(id, p, Started);
+    app.pointer(id, p, Ended);
+    advance_route(app);
+}
+
+#[test]
+fn clicking_the_sack_badge_fetches_seeds_for_plowed_land() {
+    let (_f, mut app) = session("sack");
+    app.save.game.plots[0].fields.fill(Field::Plowed);
+    press_icon(&mut app, "sack", u64::MAX);
+    assert_eq!(app.save.game.load, Load::Seeds(0, 3));
+}
+
+#[test]
+fn touching_the_bucket_badge_fills_ten_litres() {
+    let (_f, mut app) = session("bucket");
+    app.resize(view("snapshot_size"));
+    app.apply(Action::Control(1));
+    press_icon(&mut app, "bucket", 4);
+    assert_eq!(app.save.game.load, Load::Water(10));
+}
+
+#[test]
+fn tapping_the_counter_badge_delivers_to_the_waiting_queue() {
+    let (_f, mut app) = session("counter");
+    app.save.game.load = Load::Harvest(0, 3);
+    press_icon(&mut app, "counter", 3);
+    assert_eq!(app.save.game.money, 15);
+    assert_eq!(app.save.game.load, Load::Empty);
+    assert!(app.save.game.plots[0].customers.is_empty());
+}

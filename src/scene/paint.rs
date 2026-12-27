@@ -259,15 +259,15 @@ impl View<'_> {
             ("stand", stand, s.stand, lot.id.as_str()),
         ] {
             self.object(id, pos, size);
-            let at = pos + Vec2::Y * size.y * s.supply_label * 0.5;
+            let (at, bounds) = s.station_badge(pos, size, id == "stand");
             if id == "stand" {
                 for column in 0..plot.stock.min(3) {
                     let shelf = pos + size * vec2((column as f32 - 1.) * 0.24, 0.12);
                     self.sprite(item, shelf, size * 0.25);
                 }
-                self.badge(at, item, &plot.stock.to_string(), s.badge, CREAM);
+                self.badge(at, item, &plot.stock.to_string(), bounds, CREAM);
             } else {
-                self.badge(at, item, "", Vec2::splat(s.badge.y * 1.33), CREAM);
+                self.badge(at, item, "", bounds, CREAM);
             }
         }
         for (j, n) in plot.customers.iter().enumerate() {
