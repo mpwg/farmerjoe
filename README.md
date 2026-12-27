@@ -10,7 +10,9 @@ Ein kleiner Hof mit einem Markt und einem Weg über die Brücke zum Wasserfall. 
 4. Schicke Joe auf das Tomatenbild und bleib kurz stehen. 24 Münzen genügen für das erste Feld. Bereits eingezahlte Münzen bleiben erhalten, wenn Joe weitergeht.
 5. Über die Brücke kommst du zur Sternblume. Pflanze ihren Samen in das runde Beet auf dem Hof. Wenn der Schmetterling kommt, tippe ihn für das Entdeckerbuch an.
 
-Der gelbe Pfeil zeigt den nächsten Schritt. Im Rucksack findest du Karte, Buch, Lager, Mitarbeiter, Brotaufträge, Sanduhren, Ton und Hofauswahl. Die deutsche Sprachausgabe verwendet die Systemstimmen des Geräts.
+Der gelbe Pfeil zeigt den nächsten Schritt am Markt. Über das Buch links oben erreichst du die fünf Entdeckungen. Die Lupe schickt Joe zum nächsten offenen Ziel. Ist das Buch vollständig, löst der grüne Haken das Hoffest aus und bringt einmalig zwölf Münzen.
+
+Die Karte rechts unten zeigt Joes Standort im Tal und die Ausflugsziele. Auf der Karte führt ein offener Fund Joe hin. Ein abgehakter Fund verschiebt die Kamera dorthin. Markt und Lager erreichst du ebenfalls direkt am Bildschirmrand. Im Rucksack findest du außerdem Mitarbeiter, Brotaufträge, Sanduhren, Ton und Hofauswahl. Die deutsche Sprachausgabe verwendet die Systemstimmen des Geräts.
 
 | Aktion | Tablet | Mac |
 | --- | --- | --- |
@@ -62,6 +64,8 @@ JOE_ASSETS="$work/assets" JOE_SAVE="$work/hof" "dist/Farmer Joe’s.app/Contents
 Die Kamera folgt dem neuen Startpunkt. Auf einem neuen Hof am Wasserfall wird der Besuch im Spielstand vermerkt. Bei einem vorhandenen Hof gilt seine gespeicherte Position.
 
 ## Nachprüfen
+
+Die [Analyse des lokal bereitgestellten Klondike-Pakets](docs/klondike.md) dokumentiert die Anhaltspunkte für Kamerawinkel, Zielhilfe und Kartenaufbau. Mit `python3 docs/inspect_klondike.py` lassen sich die Daten am Original im Ordner `inspiration` prüfen. Beide Spielpakete funktionieren unabhängig davon.
 
 ```sh
 cargo fmt --all -- --check
