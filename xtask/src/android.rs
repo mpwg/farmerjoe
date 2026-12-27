@@ -194,6 +194,8 @@ impl Tools {
                 .args(["link", "-I"])
                 .arg(&self.platform)
                 .args([
+                    "-A",
+                    "assets",
                     "--manifest",
                     "android/AndroidManifest.xml",
                     "--version-name",

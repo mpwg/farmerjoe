@@ -27,6 +27,20 @@ fn icon(work: &Path, resources: &Path) -> io::Result<()> {
     Ok(())
 }
 
+fn copy_assets(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir(to)?;
+    for item in fs::read_dir(from)? {
+        let item = item?;
+        let target = to.join(item.file_name());
+        if item.file_type()?.is_dir() {
+            copy_assets(&item.path(), &target)?;
+        } else if item.file_type()?.is_file() {
+            fs::copy(item.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
 fn package(work: &Path, version: &str) -> io::Result<()> {
     let app = work.join(APP);
     let contents = app.join("Contents");
@@ -55,6 +69,7 @@ fn package(work: &Path, version: &str) -> io::Result<()> {
     fs::write(&plist, info)?;
     invoke(Command::new("plutil").arg("-lint").arg(&plist))?;
     icon(work, &resources)?;
+    copy_assets(Path::new("assets"), &resources.join("assets"))?;
     invoke(
         Command::new("codesign")
             .args(["--force", "--sign", "-", "--timestamp=none"])
