@@ -29,6 +29,10 @@
     "pip_radius": 6, "next": {"at": [34, -35], "size": 48}, "clock": [-98, 28]
   },
   "harvest": {"height_metres": 1.52, "size": 53, "inset": [54, 100], "max_width_metres": 22},
+  "customers": {
+    "offset": [6, 43], "inset": [46, 105], "size": 49,
+    "badge": {"at": [18, 19], "radius": 13, "text_size": 14, "color": "#673421"}
+  },
   "stick": {
     "travel": 57,
     "base": [

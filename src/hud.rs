@@ -6,7 +6,7 @@ use crate::{
     farm::{Action, Crop, ROOM_COST},
     game::*,
     icons::{Color, Icon},
-    market::{PRICES, Station, pads},
+    market::{Goods, PRICES, Station, pads},
     render::Ink,
 };
 use Icon::*;
@@ -41,6 +41,7 @@ pub enum Cmd {
     Do(Action),
     Go(Spot),
     Visit(Station),
+    Customer(usize),
     Fast(bool),
     Audio,
     Cancel,
@@ -212,17 +213,58 @@ fn plots(c: &mut Canvas, cam: Camera, g: &Game) {
     }
 }
 
+pub fn goods_icon(good: Goods) -> Icon {
+    match good {
+        Goods::Eggs => Egg,
+        Goods::Tomato => Tomato,
+        Goods::Grain => Wheat,
+        Goods::Milk => Milk,
+        Goods::Carrot => Carrot,
+        Goods::Bread => Bread,
+        Goods::Cabbage => Cabbage,
+    }
+}
+
+fn customers(c: &mut Canvas, cam: Camera, g: &Game) {
+    let style = &ui().world.customers;
+    let colors = &ui().theme.colors;
+    for i in 0..g.market.buyers.len() {
+        let Some((good, needed)) = g.market.request(i) else {
+            continue;
+        };
+        let at = cam.project(crate::bazaar::buyer_pos(i), 0.) + style.offset;
+        if at.cmplt(style.inset).any() || at.cmpgt(c.size - style.inset).any() {
+            continue;
+        }
+        let ready = g.market.available(good, &g.farm) >= usize::from(needed);
+        c.round(
+            at,
+            style.size,
+            goods_icon(good),
+            if ready { colors.mint } else { colors.cream },
+            Cmd::Customer(i),
+        );
+        let pos = at + style.badge.at;
+        c.dot(pos, style.badge.radius, style.badge.color);
+        c.number(pos, needed.into(), style.badge.text_size, colors.white);
+    }
+}
+
 fn next_station(g: &Game) -> Option<Station> {
     let m = &g.market;
     let i = (0..pads().len()).find(|&i| !m.open(i))?;
-    Some(if !m.load.is_empty() {
+    Some(if m.load.iter().any(|&item| m.demand(item) > 0) {
         Station::Counter
     } else if m.due > 0 {
         Station::Till
     } else if g.farm.coins >= PRICES[i] - m.paid[i] {
         Station::Pad(i)
-    } else {
+    } else if m.open(0) && m.demand(Goods::Tomato) > 0 && m.ripe[0] > 0 {
+        Station::Pad(0)
+    } else if m.demand(Goods::Eggs) > 0 {
         Station::Coop
+    } else {
+        return None;
     })
 }
 
@@ -259,6 +301,7 @@ fn world(c: &mut Canvas, o: &Overlay<'_>) {
     let style = &ui().world;
     let s = o.cam.screen;
     plots(c, o.cam, g);
+    customers(c, o.cam, g);
     if let Some(station) = next_station(g) {
         guide(c, o.cam, station, o.t);
     }

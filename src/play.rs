@@ -6,7 +6,7 @@ use crate::{
     hud::{self, Canvas, Cmd, Overlay, Panel},
     icons::Icon,
     level::scene,
-    market::{Event, Station},
+    market::{Event, Goods, Station, lanes},
     platform,
 };
 use Icon::*;
@@ -24,6 +24,7 @@ pub struct Play {
     pub origin: Option<Vec2>,
     pub tracking: bool,
     pub effects: Vec<Transfer>,
+    customer: Option<usize>,
     dirty: bool,
     next_sound: f32,
     pub hud: Canvas,
@@ -59,6 +60,7 @@ impl Play {
             origin: None,
             tracking: true,
             effects: Vec::new(),
+            customer: None,
             dirty: false,
             next_sound: 0.,
             hud: Canvas::default(),
@@ -195,7 +197,51 @@ impl Play {
         self.cam.focus(self.game.joe.into(), 1.);
     }
     fn visit(&mut self, station: Station) {
+        self.customer = None;
+        self.game.market.begin_visit();
         self.motion.go(&self.game, None, station.target());
+    }
+    fn serve(&mut self, i: usize) {
+        let Some((good, _)) = self.game.market.request(i) else {
+            return;
+        };
+        if self.game.market.available(good, &self.game.farm) == 0 {
+            use crate::farm::Crop;
+            match good {
+                Goods::Eggs => self.visit(Station::Coop),
+                Goods::Tomato => self.visit(Station::Pad(0)),
+                Goods::Grain => self.visit(Station::Pad(1)),
+                Goods::Milk => self.command(Cmd::Go(Spot::Cow)),
+                Goods::Bread => self.command(Cmd::Go(Spot::House(2))),
+                Goods::Carrot | Goods::Cabbage => {
+                    let crop = if good == Goods::Carrot {
+                        Crop::Carrot
+                    } else {
+                        Crop::Cabbage
+                    };
+                    let plots = &self.game.farm.plots;
+                    if let Some(idx) = plots
+                        .iter()
+                        .position(|p| *p == Plot::Ready(crop))
+                        .or_else(|| {
+                            plots
+                                .iter()
+                                .position(|p| matches!(p,Plot::Growing(kind,_) if *kind==crop))
+                        })
+                        .or_else(|| plots.iter().position(|p| *p == Plot::Empty))
+                    {
+                        self.command(Cmd::Go(Spot::Plot(idx)));
+                    }
+                }
+            }
+            self.feedback(hud::goods_icon(good));
+            return;
+        }
+        let mut target = Station::Counter.target();
+        target.x = lanes()[i];
+        self.customer = Some(i);
+        self.game.market.begin_visit();
+        self.motion.go(&self.game, None, target);
     }
     fn trade(&mut self, dt: f32) {
         self.effects.retain_mut(|fx| {
@@ -203,7 +249,11 @@ impl Play {
             fx.age < crate::bazaar::duration()
         });
         let pos = self.game.joe.into();
-        let event = self.game.market.step(dt, Some(pos), &mut self.game.farm);
+        let carried = self.game.market.load.len();
+        let event = self
+            .game
+            .market
+            .step_for(dt, Some(pos), &mut self.game.farm, self.customer);
         if event == Event::None {
             return;
         }
@@ -234,6 +284,7 @@ impl Play {
             pos,
             yaw: self.motion.yaw,
             level,
+            from_stock: matches!(event, Event::Sold(..)) && carried == level,
         });
     }
     pub fn tick(&mut self, dt: f32, dir: Vec2) {
@@ -256,6 +307,9 @@ impl Play {
             self.feedback(Butterfly)
         }
         let input = (dir + self.stick).clamp_length_max(1.);
+        if input != Vec2::ZERO {
+            self.customer = None;
+        }
         let travel = Camera::direction(input).normalize_or_zero() * input.length();
         let s = self.motion.step(&mut self.game, travel, dt);
         if self.motion.moving {
@@ -365,29 +419,24 @@ impl Play {
             self.command(cmd);
             return;
         }
+        self.world_tap(self.cam, p)
+    }
+    pub fn world_tap(&mut self, cam: Camera, p: Vec2) {
         if self.panel != Panel::World {
             return;
         }
-        if let Some(station) = self.game.station_at(self.cam, p) {
-            self.visit(station);
+        if let Some(cmd) = crate::targeting::pick(&self.game, cam, p) {
+            self.command(cmd);
             return;
         }
-        let pos = self.cam.ground(p);
-        if self.game.found
-            && !self.game.farm.staff[3]
-            && p.distance(self.cam.project(lene(), scene().pick.lene[0]))
-                < self.cam.scale() * scene().pick.lene[1]
-        {
-            self.menu(Panel::Worker(3));
-            return;
-        }
-        let s = self.game.pick(self.cam, p);
-        self.motion.go(&self.game, s, pos);
+        self.customer = None;
+        self.motion.go(&self.game, None, cam.ground(p));
         if self.motion.path.is_empty() {
             self.chime(3)
         }
     }
     fn enter_farm(&mut self, g: Game) {
+        self.customer = None;
         self.effects.clear();
         self.game = g;
         self.menu(Panel::World);
@@ -411,6 +460,7 @@ impl Play {
                 self.menu(p)
             }
             Cmd::Visit(station) => self.visit(station),
+            Cmd::Customer(i) => self.serve(i),
             Cmd::Celebrate if self.panel == Panel::Book && self.game.celebrate() => {
                 self.menu(Panel::World);
                 self.tracking = false;
@@ -421,6 +471,7 @@ impl Play {
             }
             Do(a) => self.do_work(a),
             Go(spot) => {
+                self.customer = None;
                 self.menu(Panel::World);
                 self.motion.go(&self.game, Some(spot), spot.pos())
             }
@@ -431,6 +482,7 @@ impl Play {
                 self.cam.constrain()
             }
             Fast(away) => {
+                self.customer = None;
                 self.menu(Panel::World);
                 if away && !self.game.waterfall {
                     self.motion.go(&self.game, Some(Spot::Flower), flower());

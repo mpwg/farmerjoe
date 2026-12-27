@@ -4,10 +4,10 @@ Ein kleiner Hof mit einem Markt und einem Weg über die Brücke zum Wasserfall. 
 
 ## Erste Runde
 
-1. Tippe auf die Eierkisten. Joe läuft hin und lädt bis zu zehn Kisten auf seine Arme.
-2. Tippe auf den langen Tresen. Die Kunden nehmen ihre Einkäufe im Korb mit.
-3. Warte, bis Joe leere Hände hat. Tippe auf die Münzen am linken Ende der Theke. Zehn Eierkisten bringen 40 Münzen.
-4. Schicke Joe auf das Tomatenbild und bleib kurz stehen. 24 Münzen genügen für das erste Feld. Bereits eingezahlte Münzen bleiben erhalten, wenn Joe weitergeht.
+1. Tippe auf die Eierkisten. Joe lädt so viele Kisten, wie die wartenden Kunden brauchen. Am Anfang sind es sechs.
+2. Tippe auf den langen Tresen, um alle passenden Bestellungen zu bedienen. Für eine einzelne Bestellung tippst du auf den Kunden oder sein Warensymbol. Fehlt die Ware ganz, führt Joe dich zur passenden Station, sofern sie verfügbar ist.
+3. Warte, bis Joe leere Hände hat. Tippe auf die Münzen am linken Ende der Theke. Sechs Eierkisten bringen 24 Münzen.
+4. Schicke Joe auf das Tomatenbild und bleib kurz stehen. Das erste Feld kostet 24 Münzen. Joe bezahlt erst, wenn das Geld reicht. Anzahlungen aus älteren Spielständen werden angerechnet.
 5. Über die Brücke kommst du zur Sternblume. Pflanze ihren Samen in das runde Beet auf dem Hof. Wenn der Schmetterling kommt, tippe ihn für das Entdeckerbuch an.
 
 Der gelbe Pfeil zeigt den nächsten Schritt am Markt. Über das Buch links oben erreichst du die fünf Entdeckungen. Die Lupe schickt Joe zum nächsten offenen Ziel. Ist das Buch vollständig, löst der grüne Haken das Hoffest aus und bringt einmalig zwölf Münzen.
@@ -50,6 +50,7 @@ Der Export schreibt `~/Downloads/FarmerJoes/Export.json`. Zum Import liest die A
 | `assets/valley/` | Vegetation, Brücke, Wasserfall, Felder, Mitarbeiter und Fundstücke |
 | `assets/market/` | Waren, Tresen, Gehege und Animationen beim Tragen und Verkaufen |
 | `assets/ui/` | Bildzeichen, Zahlen, Menüs und zugehörige Trefferflächen |
+| `assets/targeting.json` | Antippbare Bereiche der Marktstände, Kunden und Gebäude sowie Toleranz beim Tippen |
 | `assets/controls.json` und `assets/sale.json` | Eingabeproben und wiederholbarer Verkaufsablauf |
 
 Positionen auf dem Boden stehen als `[x,z]` in Metern, Höhen entlang der Y-Achse. Beide Pakete verwenden dieselben Dateien. Auf dem Mac kann man eine Kopie ohne neuen Build ausprobieren. Dadurch bleibt die Signatur der App gültig.

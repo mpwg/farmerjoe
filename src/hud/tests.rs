@@ -126,6 +126,7 @@ fn expedition_from_shortcuts_to_the_saved_festival() {
     p.command(Cmd::Celebrate);
     assert!(!p.game.festival);
     tap_command(&mut p, Cmd::Menu(Panel::Book));
+    p.paint();
     assert!(!p.hud.buttons.iter().any(|b| b.2 == Cmd::Celebrate));
     let before = p.game.farm.time;
     p.tick(1., Vec2::ZERO);
@@ -188,4 +189,38 @@ fn legacy_farm_can_only_claim_after_all_finds() {
     assert!(!g.festival && !g.celebrate());
     old["festival"] = true.into();
     assert!(Game::decode(&old.to_string()).is_err());
+}
+
+#[test]
+fn customer_shortcut_fetches_missing_goods_then_only_serves_that_request() {
+    use crate::{bazaar, play::Play, targeting};
+    let dir = std::env::temp_dir().join(format!("joe-customer-{}", std::process::id()));
+    for (i, quantity) in [2, 3, 1, 1].into_iter().enumerate() {
+        let mut p = Play::new(dir.join(i.to_string())).unwrap();
+        let cmd = Cmd::Customer(i);
+        let body = p.cam.project(bazaar::buyer_pos(i), 1.);
+        assert_eq!(targeting::pick(&p.game, p.cam, body), Some(cmd));
+        if i == 3 {
+            tap_command(&mut p, cmd);
+            assert_eq!(p.motion.goal, Some(Spot::Cow));
+            p.game.farm.milk = 1;
+        } else {
+            tap_command(&mut p, cmd);
+            for _ in 0..120 {
+                p.tick(1. / 60., Vec2::ZERO)
+            }
+            assert_eq!(p.game.market.load, vec![Goods::Eggs; 6]);
+        }
+        tap_command(&mut p, cmd);
+        for _ in 0..120 {
+            p.tick(1. / 60., Vec2::ZERO)
+        }
+        let m = &p.game.market;
+        assert_eq!(m.buyers[i].deals, 1, "buyer {i}");
+        assert_eq!(m.sold, quantity);
+        assert_eq!(m.due, if i == 3 { 6 } else { 4 * quantity });
+        assert_eq!(p.game.farm.milk, 0);
+        assert_eq!(m.request(i), None);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -217,8 +217,9 @@ layout! {
     World {
         version: u32 => version, units: String => hud_points, world_units: String => metres, time_units: String => seconds,
         counters: Counters, backpack: Widget, shortcuts: Shortcuts, stick: Stick, plots_metres: Plots,
-        guide: GuideLayout, discovery: Discovery, harvest: Harvest
+        guide: GuideLayout, discovery: Discovery, harvest: Harvest, customers: Customers
     }
+    Customers { offset: Vec2, inset: Vec2 => padding, size: f32, badge: Badge }
     Shortcuts {
         map: Widget, storage: Widget, market: Widget, journal: Widget, progress: Row,
         pip_radius: f32, next: Widget, clock: Vec2, corner: f32

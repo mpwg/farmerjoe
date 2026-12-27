@@ -17,6 +17,7 @@ mod platform;
 mod play;
 mod render;
 mod replay;
+mod targeting;
 mod world;
 
 use glam::{Vec2, vec2};
@@ -71,6 +72,7 @@ fn start(events: EventLoop<()>, dir: PathBuf) -> anyhow::Result<()> {
             "Replay requires JOE_CAPTURE and an empty JOE_SAVE"
         );
     }
+    targeting::init()?;
     let mut app = App::new(Play::new(dir)?);
     if run {
         let seq = replay::Sequence::load()?;
@@ -90,7 +92,8 @@ enum Pointer {
     Right,
 }
 enum Gesture {
-    Tap(Panel, Option<Cmd>),
+    Button(Panel, Cmd),
+    World(camera::Camera),
     Stick,
     Pan,
     Pinch { other: Pointer, pos: Vec2 },
@@ -208,9 +211,12 @@ impl App {
                     }
                     return;
                 }
-                let gesture = match id {
-                    Pointer::Right => Gesture::Pan,
-                    _ => Gesture::Tap(self.play.panel, self.play.hud.hit(p)),
+                // Capture what was underneath the finger when it landed.
+                let gesture = match (id, self.play.hud.hit(p), self.play.panel) {
+                    (Pointer::Right, ..) => Gesture::Pan,
+                    (_, Some(cmd), panel) => Gesture::Button(panel, cmd),
+                    (_, None, Panel::World) => Gesture::World(self.play.cam),
+                    _ => Gesture::Ignore,
                 };
                 self.drag = Some(Drag {
                     id,
@@ -245,14 +251,15 @@ impl App {
                 if d.id != id || d.pos == p {
                     return;
                 }
-                if let Gesture::Tap(panel, cmd) = d.gesture
-                    && p.distance(d.start) > level::view().drag_threshold
-                {
-                    d.gesture = if panel == Panel::World && cmd.is_none() {
-                        Gesture::Stick
-                    } else {
-                        Gesture::Ignore
-                    };
+                let distance = p.distance(d.start);
+                match d.gesture {
+                    Gesture::World(_) if distance > targeting::world_slop() => {
+                        d.gesture = Gesture::Stick;
+                    }
+                    Gesture::Button(..) if distance > targeting::button_slop() => {
+                        d.gesture = Gesture::Ignore;
+                    }
+                    _ => {}
                 }
                 if self.play.panel == Panel::World {
                     match d.gesture {
@@ -286,16 +293,27 @@ impl App {
                 if d.id != id {
                     return;
                 }
-                let tap = ph == TouchPhase::Ended
-                    && p.distance(d.start) <= level::view().drag_threshold
-                    && matches!(d.gesture, Gesture::Tap(panel, cmd)
-                        if panel == self.play.panel && cmd == self.play.hud.hit(p));
-                self.drag = None;
+                let d = self.drag.take().unwrap();
                 self.release_stick();
-                if tap {
-                    self.play.tap(p);
-                    self.play.paint();
+                if ph == TouchPhase::Cancelled {
+                    return;
                 }
+                let distance = p.distance(d.start);
+                match d.gesture {
+                    Gesture::Button(panel, cmd)
+                        if panel == self.play.panel && distance <= targeting::button_slop() =>
+                    {
+                        self.play.command(cmd)
+                    }
+                    Gesture::World(cam)
+                        if self.play.panel == Panel::World
+                            && distance <= targeting::world_slop() =>
+                    {
+                        self.play.world_tap(cam, d.start)
+                    }
+                    _ => return,
+                }
+                self.play.paint();
             }
         }
     }

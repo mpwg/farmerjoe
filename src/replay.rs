@@ -110,9 +110,9 @@ mod tests {
                     assert_eq!(serde_json::to_string(&p.game).unwrap(), before);
                 }
             }
-            assert_eq!(p.game.market.sold, 10, "{rate} Hz, {:?}", p.game.joe);
+            assert_eq!(p.game.market.sold, 6, "{rate} Hz, {:?}", p.game.joe);
             assert!(p.game.market.open(0));
-            assert_eq!(p.game.farm.coins, 40 - PRICES[0]);
+            assert_eq!(p.game.farm.coins, 24 - PRICES[0]);
             assert!(p.game.market.load.contains(&Goods::Tomato));
             p.interrupt();
             let (_, resumed) = Store::open(root.clone()).unwrap();
