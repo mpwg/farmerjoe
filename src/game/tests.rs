@@ -323,3 +323,21 @@ fn reversing_direction_on_a_tile_never_spends_supplies_twice() {
     assert_eq!(game.load, Load::Water(WATER - LITRES));
     assert_eq!(game.plots[p].fields[1], Field::Seeded(0));
 }
+
+#[test]
+fn an_unattended_team_finishes_the_same_work_online_and_offline() {
+    let farm = farm();
+    let mut running = Game::new(&farm);
+    let p = running.current(&farm);
+    staff(&mut running, &farm, p);
+    let mut away = running.clone();
+    for _ in 0..120 * 120 {
+        running.step(&farm, 1. / 120., None);
+    }
+    away.offline(&farm, 120);
+    assert_eq!(away.plots[p].sold, running.plots[p].sold);
+    assert_eq!(away.money, running.money);
+    assert_eq!(away.plots[p].stock, running.plots[p].stock);
+    assert_eq!(away.plots[p].fields, running.plots[p].fields);
+    assert_eq!(away.plots[p].workers, running.plots[p].workers);
+}

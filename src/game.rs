@@ -14,6 +14,8 @@ pub(crate) const WATER: u32 = 10;
 pub(crate) const LITRES: u32 = 4;
 const MAX_CUSTOMERS: usize = 5;
 pub(crate) const MAX_OFFLINE: u64 = 2 * 60 * 60;
+const HZ: u64 = 120;
+pub(crate) const TICK: f32 = 1. / HZ as f32;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -217,8 +219,8 @@ impl Game {
     pub fn offline(&mut self, farm: &Farm, seconds: u64) -> u64 {
         let before = self.money;
         // No player input, station visits or inventory changes during absence.
-        for _ in 0..seconds.min(MAX_OFFLINE) * 10 {
-            self.simulate(farm, 0.1);
+        for _ in 0..seconds.min(MAX_OFFLINE) * HZ {
+            self.simulate(farm, TICK);
         }
         self.money - before
     }

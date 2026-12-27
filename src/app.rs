@@ -3,7 +3,7 @@
 mod input;
 use crate::{
     draw::{Atlas, Canvas, Vertex},
-    game::{Farm, Game},
+    game::{Farm, Game, TICK},
     hud::{Action, Hud},
     native::Files,
     save::Save,
@@ -12,7 +12,6 @@ use crate::{
 use anyhow::Result;
 use glam::Vec2;
 use input::Input;
-const TICK: f32 = 1. / 120.;
 
 pub struct App {
     farm: Farm,
