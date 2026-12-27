@@ -26,155 +26,312 @@ fn eye(s: &mut Scene, [x, y, z]: [f32; 3], width: f32, blink: bool) {
 }
 
 pub fn joe(s: &mut Scene, x: f32, z: f32, yaw: f32, walk: f32, t: f32, kind: u8) {
-    // Shirt, bib, skin and hair. Each job has a distinct silhouette and palette.
-    let (shirt, bib, skin, hair) = match kind {
-        1 => (0xffb836, 0x3da76f, 0xb46a44, 0x452a29),
-        2 => (0x4a9e70, 0xf29536, 0xffc093, 0xb8522d),
-        3 => (0x50bfcb, 0xffeed9, 0xd88757, 0x5c3326),
-        4 => (0xb66ccc, 0x713e91, 0xffc8a4, 0xe79a36),
-        5 => (0x4f9cbc, 0xfff7e9, 0xd98b5e, 0x502f2b),
-        6 => (0xf27c8e, 0xa53a62, 0x975736, 0x30222b),
-        7 => (0xffd054, 0x337c87, 0xffbc8d, 0x795044),
+    person(s, [x, z], yaw, walk, t, kind, Pose::Free);
+}
+
+pub fn carrier(s: &mut Scene, x: f32, z: f32, yaw: f32, walk: f32, t: f32, kind: u8) {
+    person(s, [x, z], yaw, walk, t, kind, Pose::Carry);
+}
+
+pub fn customer(s: &mut Scene, x: f32, z: f32, yaw: f32, walk: f32, t: f32, kind: u8) {
+    person(s, [x, z], yaw, walk, t, kind % 6, Pose::Shopping);
+}
+
+#[derive(PartialEq)]
+enum Pose {
+    Free,
+    Carry,
+    Shopping,
+}
+
+fn person(s: &mut Scene, [x, z]: [f32; 2], yaw: f32, walk: f32, t: f32, kind: u8, pose: Pose) {
+    let shopper = pose == Pose::Shopping;
+    let carrying = pose == Pose::Carry;
+    // Shirt, trousers, complexion and hair.
+    let (shirt, pants, skin, hair) = match (shopper, kind) {
+        (true, 0) => (0xec6b48, 0x354977, 0xffbd8b, 0x993c25),
+        (true, 1) => (0x2da995, 0x703348, 0xa7643f, 0x362438),
+        (true, 2) => (0x7780ce, 0x42456c, 0xf5ab80, 0xe4c6a9),
+        (true, 3) => (0xffae28, 0x42715a, 0xd78c66, 0x693521),
+        (true, 4) => (0xd4487b, 0x584393, 0xffcda3, 0xffac37),
+        (true, _) => (0x228cc0, 0x875032, 0x91503e, 0x30222b),
+        (_, 1) => (0xffb836, 0x3da76f, 0xb46a44, 0x452a29),
+        (_, 2) => (0x4a9e70, 0xf29536, 0xffc093, 0xb8522d),
+        (_, 3) => (0x50bfcb, 0xffeed9, 0xd88757, 0x5c3326),
+        (_, 4) => (0xb66ccc, 0x713e91, 0xffc8a4, 0xe79a36),
+        (_, 5) => (0x4f9cbc, 0xfff7e9, 0xd98b5e, 0x502f2b),
+        (_, 6) => (0xf27c8e, 0xa53a62, 0x975736, 0x30222b),
+        (_, 7) => (0xffd054, 0x337c87, 0xffbc8d, 0x795044),
         _ => (POPPY, 0x286fc0, 0xffbc89, 0x834025),
     };
     let (sin, cos) = yaw.sin_cos();
     let local = |u: f32, y: f32, v: f32| [x + cos * u + sin * v, y, z + cos * v - sin * u];
     let (stride, lift) = (t * 10.).sin_cos();
-    let swing = stride * walk;
-    let bob = swing.abs() * 0.06 + (t * 3. + kind as f32).sin() * 0.012;
-    let body = |u, y: f32, v| local(u, y + bob, v);
+    let bob = (lift.abs() - 0.5) * walk * 0.036 + (t * 3. + kind as f32).sin() * 0.009;
+    let lean = if carrying { 0.17 } else { 0. };
+    let body = |u, y: f32, v: f32| local(u, y + bob, v - (y - 0.64) * lean);
 
-    s.shade(x, z, 0.87, 0.65);
-    s.ball(body(0., 0.65, 0.), [0.59, 0.52, 0.56], shirt);
-    s.ball(body(0., 0.49, 0.), [0.62, 0.43, 0.6], bib);
-    s.rotated(body(0., 0.61, 0.26), [0.32, 0.19, 0.065], 0., yaw, 0., bib);
-    for side in SIDES {
-        let foot = side * 0.14;
-        let step = swing * side * 0.20;
-        let up = (lift * side).max(0.) * walk * 0.13;
+    s.shade(x, z, 0.84, 0.62);
+    s.ball(body(0., 0.9, 0.), [0.49, 0.601, 0.478], shirt);
+    s.ball(body(0., 0.63, 0.), [0.501, 0.337, 0.463], pants);
+    if shopper {
+        let waist = |y| body(0., y, 0.);
+        let (bottom, radius) = if matches!(kind, 1 | 4) {
+            (0.482, 0.31)
+        } else {
+            (0.574, 0.254)
+        };
+        let trim = if matches!(kind, 0 | 1 | 5) {
+            GOLD
+        } else {
+            IVORY
+        };
+        s.tube(waist(bottom), waist(0.89), radius, 0.24, shirt);
         s.tube(
-            body(foot, 0.42, 0.),
-            local(foot, 0.14 + up, step),
-            0.133,
-            0.109,
-            bib,
+            waist(bottom + 0.03),
+            waist(bottom + 0.075),
+            radius,
+            radius,
+            trim,
         );
-        s.ball(
-            local(foot, 0.112 + up, step + 0.036),
-            [0.275, 0.225, 0.29],
-            0x643a32,
-        );
-        s.tube(
-            body(side * 0.16, 0.83, 0.092),
-            body(side * 0.112, 0.63, 0.258),
-            0.046,
-            0.045,
-            bib,
-        );
-        s.ball(body(side * 0.115, 0.658, 0.295), [0.068; 3], GOLD);
-
-        let wrist = body(side * 0.357, 0.518 + step.abs() * 0.2, (0.064 - step) * 0.8);
-        s.tube(body(side * 0.24, 0.735, 0.), wrist, 0.134, 0.105, shirt);
-        s.ball(
-            body(side * 0.386, 0.46 + step.abs() * 0.25, 0.064 - step),
-            [0.225; 3],
-            skin,
-        );
+        if matches!(kind, 2 | 5) {
+            for h in [0.711, 0.827, 0.943] {
+                s.tube(waist(h), waist(h + 0.048), 0.255, 0.255, IVORY);
+            }
+        } else {
+            s.tube(waist(1.029), waist(1.096), 0.243, 0.221, trim);
+        }
+    } else {
+        for end in SIDES {
+            s.rotated(
+                body(0., 0.775, end * 0.204),
+                [0.273, 0.238, 0.081],
+                0.,
+                yaw,
+                0.,
+                pants,
+            );
+            for side in SIDES {
+                s.tube(
+                    body(side * 0.132, 1.08, 0.),
+                    body(side * 0.094, 0.852, end * 0.218),
+                    0.039,
+                    0.039,
+                    pants,
+                );
+            }
+        }
     }
 
-    // Tilt the face and hat together so the brim clears the eyes in the game camera.
-    let (up, forward) = (0.46 + (t * 2.7).sin() * 0.025).sin_cos();
-    let head =
-        |u, h: f32, v: f32| body(u, 1.091 + forward * h + up * v, 0.03 + forward * v - up * h);
-    s.ball(head(0., 0.02, -0.109), [0.84, 0.81, 0.81], hair);
-    s.ball(head(0., 0., 0.), [0.805; 3], skin);
+    for side in SIDES {
+        let step = side * stride * walk * 0.251;
+        let up = (side * lift).max(0.) * walk;
+        let leg = side * 0.119;
+        let knee = local(
+            leg,
+            0.363 + 0.085 * up + bob * 0.5,
+            0.029 + step * 0.46 + up * 0.18,
+        );
+        let ankle = local(leg, 0.137 + up * 0.143, step);
+        s.tube(body(leg, 0.605, 0.), knee, 0.119, 0.1, pants);
+        s.ball(knee, [0.206; 3], pants);
+        s.tube(knee, ankle, 0.099, 0.085, pants);
+        s.ball(
+            local(leg, 0.101 + up * 0.143, step + 0.046),
+            [0.227, 0.202, 0.255],
+            0x643a32,
+        );
+        if !shopper {
+            s.ball(body(side * 0.095, 0.862, 0.248), [0.061; 3], GOLD);
+        }
+
+        // Palms stay against the underside of the crate even at full stride.
+        let (elbow, hand) = if carrying {
+            (
+                local(side * 0.354, 0.708 + bob * 0.4, 0.199),
+                local(side * 0.359, 0.776, 0.563),
+            )
+        } else if shopper && side > 0. {
+            let hand = body(0.469, 0.646, 0.124 - step * 0.37);
+            basket(s, hand, yaw);
+            (body(0.354, 0.803, -0.032 - step * 0.24), hand)
+        } else {
+            (
+                body(side * 0.311, 0.799, -0.025 - step * 0.54),
+                body(side * 0.334, 0.612 + step.abs() * 0.25, 0.051 - step),
+            )
+        };
+        s.tube(body(side * 0.183, 0.996, 0.), elbow, 0.113, 0.09, shirt);
+        s.ball(elbow, [0.181; 3], shirt);
+        s.tube(elbow, hand, 0.084, 0.058, shirt);
+        s.ball(hand, [0.197, 0.174, 0.186], skin);
+    }
+
+    let (up, forward) = (0.409 + (t * 2.7).sin() * 0.023).sin_cos();
+    let head = |u, h: f32, v: f32| {
+        local(
+            u,
+            1.376 + bob + forward * h + up * v,
+            forward * v - up * h - lean * 0.74,
+        )
+    };
+    s.ball(head(0., 0.013, -0.092), [0.691, 0.675, 0.667], hair);
+    s.ball(head(0., 0., 0.), [0.671; 3], skin);
     let blink = (t + kind as f32 * 0.63).rem_euclid(4.1) > 3.96;
     for side in SIDES {
-        s.ball(head(side * 0.398, -0.05, 0.), [0.151, 0.19, 0.15], skin);
-        s.ball(head(side * 0.336, 0.125, 0.08), [0.144, 0.235, 0.17], hair);
-        if matches!(kind, 1 | 3 | 4) {
-            s.ball(head(side * 0.406, -0.174, -0.18), [0.24, 0.32, 0.25], hair);
-            s.ball(head(side * 0.418, -0.118, -0.088), [0.112; 3], shirt);
+        s.ball(head(side * 0.33, -0.036, 0.), [0.137, 0.161, 0.129], skin);
+        s.ball(head(side * 0.284, 0.102, 0.064), [0.125, 0.195, 0.13], hair);
+        if !shopper && matches!(kind, 1 | 3 | 4) {
+            s.ball(
+                head(side * 0.339, -0.146, -0.153),
+                [0.202, 0.265, 0.212],
+                hair,
+            );
+            s.ball(head(side * 0.348, -0.101, -0.074), [0.097; 3], shirt);
         }
-        eye(s, head(side * 0.15, 0.038, 0.36), 0.096, blink);
+        eye(s, head(side * 0.126, 0.03, 0.302), 0.084, blink);
+        let blush = if skin < 0xc00000 { 0xba5344 } else { 0xf48969 };
         s.ball(
-            head(side * 0.226, -0.067, 0.312),
-            [0.113, 0.076, 0.081],
-            if matches!(kind, 1 | 6) {
-                0xbb5948
-            } else {
-                0xf48969
-            },
+            head(side * 0.186, -0.058, 0.264),
+            [0.096, 0.062, 0.069],
+            blush,
         );
         s.tube(
-            head(0., -0.155, 0.367),
-            head(side * 0.081, -0.12, 0.37),
-            0.017,
-            0.015,
+            head(0., -0.127, 0.308),
+            head(side * 0.069, -0.098, 0.31),
+            0.016,
+            0.013,
             0x793329,
         );
     }
-    s.ball(head(0., -0.052, 0.392), [0.094, 0.082, 0.086], skin);
+    s.ball(head(0., -0.043, 0.327), [0.078, 0.069, 0.075], skin);
 
     let hat = |h| head(0., h, 0.);
-    match kind {
-        0 | 2 => {
-            let band = if kind == 0 { POPPY } else { shirt };
-            let brim = if kind == 0 { 0.602 } else { 0.525 };
-            s.tube(hat(0.225), hat(0.281), brim, brim + 0.012, 0xffd15a);
-            s.tube(hat(0.277), hat(0.375), 0.396, 0.367, band);
-            s.tube(hat(0.374), hat(0.498), 0.37, 0.304, 0xffc542);
-            s.tube(hat(0.497), hat(0.523), 0.303, 0.256, 0xffdc73);
+    match (shopper, kind) {
+        (true, _) => {
+            s.ball(head(0., 0.182, -0.035), [0.705, 0.419, 0.664], hair);
+            s.ball(head(-0.109, 0.209, 0.175), [0.39, 0.199, 0.236], hair);
+            match kind {
+                0 => {
+                    s.ball(head(0., 0.282, -0.307), [0.326; 3], GOLD);
+                    s.ball(head(0., 0.34, -0.39), [0.386; 3], hair);
+                }
+                1 => {
+                    for side in SIDES {
+                        s.ball(head(side * 0.304, 0.145, -0.272), [0.328; 3], hair);
+                    }
+                }
+                5 => {
+                    for i in 0..6 {
+                        let (u, v) = (i as f32 * TAU / 6.).sin_cos();
+                        s.ball(head(u * 0.24, 0.19, v * 0.24 - 0.062), [0.313; 3], hair);
+                    }
+                }
+                2 => s.ball(head(0.06, 0.279, 0.064), [0.467, 0.301, 0.441], hair),
+                3 => s.ball(head(0., -0.19, -0.267), [0.69, 0.671, 0.427], hair),
+                _ => {
+                    for side in SIDES {
+                        s.ball(
+                            head(side * 0.259, -0.111, -0.284),
+                            [0.235, 0.406, 0.234],
+                            hair,
+                        );
+                        s.ball(head(side * 0.273, 0.027, -0.309), [0.187; 3], shirt);
+                    }
+                }
+            }
+        }
+        (_, 0 | 2) => {
+            let brim = if kind == 0 { 0.518 } else { 0.442 };
+            s.tube(hat(0.201), hat(0.247), brim, brim + 0.01, 0xffd15a);
+            s.tube(hat(0.244), hat(0.323), 0.331, 0.309, shirt);
+            s.tube(hat(0.322), hat(0.432), 0.312, 0.251, 0xffc542);
+            s.tube(hat(0.431), hat(0.449), 0.25, 0.216, 0xffdc73);
             s.tube(
-                head(0.284, 0.329, 0.226),
-                head(0.513, 0.50, 0.145),
-                0.058,
+                head(0.241, 0.282, 0.191),
+                head(0.441, 0.425, 0.113),
+                0.048,
                 0.005,
                 0x4a9a48,
             );
         }
-        5 => {
-            s.tube(hat(0.234), hat(0.416), 0.395, 0.375, IVORY);
+        (_, 5) => {
+            s.tube(hat(0.19), hat(0.351), 0.333, 0.316, IVORY);
             for i in -1..=1 {
                 s.ball(
-                    head(i as f32 * 0.228, if i == 0 { 0.565 } else { 0.505 }, 0.),
-                    [0.46, 0.366, 0.59],
+                    head(i as f32 * 0.193, if i == 0 { 0.468 } else { 0.426 }, 0.),
+                    [0.387, 0.31, 0.493],
                     0xfffbef,
                 );
             }
         }
-        1 | 4 => {
-            s.ball(head(0., 0.26, -0.094), [0.875, 0.572, 0.914], bib);
-            s.tube(hat(0.202), hat(0.285), 0.401, 0.419, shirt);
+        (_, 1 | 4) => {
+            s.ball(head(0., 0.216, -0.08), [0.73, 0.481, 0.762], pants);
+            s.tube(hat(0.165), hat(0.241), 0.337, 0.354, shirt);
             for side in SIDES {
                 s.tube(
-                    head(0., 0.324, -0.41),
-                    head(side * 0.255, 0.247, -0.49),
-                    0.093,
-                    0.036,
+                    head(0., 0.271, -0.341),
+                    head(side * 0.212, 0.207, -0.406),
+                    0.078,
+                    0.029,
                     shirt,
                 );
             }
         }
         _ => {
             if kind == 6 {
-                s.ball(head(0., 0.306, -0.358), [0.47; 3], hair);
+                s.ball(head(0., 0.256, -0.301), [0.397; 3], hair);
             }
-            s.tube(hat(0.222), hat(0.296), 0.391, 0.409, shirt);
+            s.tube(hat(0.187), hat(0.248), 0.328, 0.347, shirt);
             s.ball(
-                head(0., 0.255, -0.025),
-                [0.799, 0.504, 0.766],
-                if kind == 3 { TEAL } else { bib },
+                head(0., 0.215, -0.022),
+                [0.67, 0.424, 0.646],
+                if kind == 3 { TEAL } else { pants },
             );
             s.tube(
-                head(0., 0.232, 0.292),
-                head(0., 0.279, 0.292),
-                0.301,
-                0.3,
+                head(0., 0.19, 0.239),
+                head(0., 0.237, 0.239),
+                0.254,
+                0.254,
                 shirt,
             );
-            s.ball(hat(0.51), [0.105; 3], shirt);
+            s.ball(hat(0.43), [0.088; 3], shirt);
         }
+    }
+}
+
+fn basket(s: &mut Scene, [x, y, z]: [f32; 3], yaw: f32) {
+    let rim = |a: f32, h: f32, r: f32| [x + r * a.sin(), y - h, z + r * a.cos()];
+    s.tube([x, y - 0.469, z], [x, y - 0.404, z], 0.187, 0.199, 0x976132);
+    for i in 0..8 {
+        let angle = yaw + i as f32 * TAU / 8.;
+        let weave = [0xcd8743, 0xe7a34d];
+        for row in 0..2 {
+            let r = 0.201 - row as f32 * 0.016;
+            let h = 0.296 + row as f32 * 0.092;
+            s.rotated(
+                rim(angle, h, r),
+                [r * 0.88, 0.104, 0.036],
+                0.,
+                angle,
+                0.,
+                weave[(i + row) % 2],
+            );
+        }
+        s.rotated(
+            rim(angle, 0.242, 0.208),
+            [0.188, 0.044, 0.043],
+            0.,
+            angle,
+            0.,
+            0xffcc66,
+        );
+    }
+    for side in SIDES {
+        let a = yaw + 0.6;
+        let mid = rim(a, 0.046, side * 0.174);
+        s.tube([x, y, z], mid, 0.022, 0.022, TIMBER);
+        s.tube(mid, rim(a, 0.263, side * 0.202), 0.023, 0.023, TIMBER);
     }
 }
 
