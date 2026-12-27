@@ -77,7 +77,32 @@ def catalog(buf, sizes, refs):
     return motifs, atlases
 
 
-def terrain(buf, pos):
+def default_state(buf, cells):
+    n, pos = count(buf, 0)
+    entries = []
+    for _ in range(n):
+        check(buf[pos:pos + 3] == b"\x19\x68\x06", pos)
+        x, y = unpack_from(">i3xi", buf, pos + 3)
+        check(buf[pos + 7:pos + 10] == bytes(3) and buf[pos + 14] == 0, pos)
+        name, pos = label(buf, pos + 15)
+        check(buf[pos:pos + 9] == bytes(9), name)
+        entries.append((name, x, y))
+        pos += 9
+    check(pos == len(buf), "Ende des Ausgangszustands")
+
+    def surfaces(prefix, transpose=False):
+        return Counter(cells.get((y, x) if transpose else (x, y), "außen")
+                       for name, x, y in entries if name.startswith(prefix))
+
+    print(f"  Ausgangszustand mit {n} Einträgen und {len(set(e[0] for e in entries))} Namen")
+    for prefix in ("d_cloud_", "d_water_decor_", "stone_path_", "train_stopper_0"):
+        print(f"  {prefix}", dict(surfaces(prefix)))
+    group = ("tt_snow", "bg_flower", "stone_path")
+    print("  Schnee, Blumen und Wegsteine", dict(surfaces(group)),
+          "bei Achsentausch", dict(surfaces(group, True)))
+
+
+def terrain(buf, pos, state):
     # Nach dem letzten Motiv stehen Breite, Rechteckblock, Höhe und Typentabelle.
     width, = unpack_from(">I", buf, pos + 26)
     n, start = count(buf, pos + 30)
@@ -90,14 +115,16 @@ def terrain(buf, pos):
         names[code], end = label(buf, pos + 9)
         pos = end + 1
     check(pos == len(buf) and len(names) == types, "Typentabelle")
-    cells, areas = set(), Counter()
+    cells, areas = {}, Counter()
     for pos in range(start, stop, 22):
         marker, code, h, w, x, y = unpack_from(">H5I", buf, pos)
         check(marker == 0x8B92 and 0 < w <= width - x and 0 < h <= height - y, pos)
-        cells.update((i, j) for i in range(x, x + w) for j in range(y, y + h))
+        cells.update(((i, j), names[code]) for i in range(x, x + w) for j in range(y, y + h))
         areas[names[code]] += w * h
     check(len(cells) == sum(areas.values()) == width * height, "Lücke oder Überlappung")
     print(f"  {width} × {height}, {n} Rechtecke ab Byte {start}", {k: areas[k] for k in names.values()})
+    if state is not None:
+        default_state(state, cells)
     return buf[start:stop]
 
 
@@ -128,7 +155,8 @@ def inspect_map(key, read, refs, sizes):
     check(set(placed) == set(motifs) and sum(groups.values()) == buf.count(b"\x78\x9f"), key)
     print(f"{key}  {len(layers)} Ebenen, {sum(placed.values())} Platzierungen, "
           f"{len(motifs)} Motive, Bildatlanten {len(atlases)}")
-    block = terrain(buf, pos)
+    state_key = key[5:] + "_default_state"
+    block = terrain(buf, pos, read(state_key) if state_key in refs else None)
     if key.endswith("_v5_0"):
         w, h = motifs["isometric_green_tiles_0"]
         check(w == 2 * h and len(green) == 2, "Bildraster")

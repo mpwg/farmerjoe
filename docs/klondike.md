@@ -144,6 +144,19 @@ Im mitgelieferten `bundle.zip` nennt `desc.txt` vier Karten (`tlmp:`) und vier z
 
 **Nachprüfung.** Je Platzierung steht vor dem Motivnamen die Kennung `78 9f` und im selben Datensatz der Verweis auf den Motivkatalog. In `main_new_v5_0` beginnt der Rechteckblock bei Byte 311.925 (ab null). Die Kennung `8b 92` wiederholt sich alle 22 Bytes. Liest man die folgenden fünf 32-Bit-Zahlen in Big-Endian-Reihenfolge als Typ, Höhe, Breite, x und y, füllen die Rechtecke bei allen vier Karten genau das jeweilige Raster ohne Lücken oder Überschneidungen. Diese Feldbedeutung ist aus den Daten erschlossen.
 
+### Was die Wegsteine über die Karte verraten
+
+Die drei Dateien mit der Endung `_default_state` lassen sich unabhängig vom Bildkatalog gegen das Gelände prüfen. Nach der variabel kodierten Anzahl beginnt jeder Eintrag mit `19 68 06`. Ab Byte 3 und 10 des Eintrags stehen zwei vorzeichenbehaftete 32-Bit-Zahlen in Big-Endian-Reihenfolge. Ab Byte 15 folgt ein Name mit Längenfeld, dann neun Nullbytes. Das Prüfskript liest auf diese Weise alle 6.141 Einträge bis zum jeweiligen Dateiende. Die folgende Deutung verwendet die beiden Zahlen als Anker in der Reihenfolge x und y bei einem Ursprung von (0, 0).
+
+| Gegenprobe im Geländeraster | Befund | Interpretation |
+| --- | --- | --- |
+| `train_stopper_0` | In allen drei Dateien liegt der Anker (230, 81) im Rechteck `road` ab (228, 32) mit der Größe 8 × 52. | Die Koordinaten passen zu einer über mehrere Varianten stabilen Bahntrasse. |
+| `tt_snow*`, `bg_flower*` und `stone_path*` | Von 778 Ankern treffen 740 den Typ `main`. Vertauscht man die Achsen, sind es nur 564. | Die bevorzugte Achsenzuordnung passt besser zu den benannten Motiven. Die Stichprobe belegt keine allgemeine Platzierungsregel. |
+| `d_cloud_*` in v5 | 638 der 801 Wolkenanker liegen außerhalb des Rasters, 162 auf Sand und einer auf `main`. | Dekoration reicht weit über das definierte Gelände hinaus. |
+| `stone_path_*` in v5 | 58 von 59 Ankern liegen auf `main`, einer auf `water`, keiner auf `road`. | Die sichtbaren Wegsteine eignen sich nicht als Maske für die Wegfindung. Ein Anker sagt nichts über die gesamte Bildfläche aus. |
+
+Für Farmer Joe’s ist das vor allem an der Brücke nützlich. Der Fluss sperrt den Weg außerhalb des Übergangs. Die Bretter können über das Ufer hinausragen und die Wege dürfen ausfransen. Ob Joe den Übergang erreicht, lässt sich an der Route von beiden Ufern prüfen, unabhängig vom Aussehen der Bretter.
+
 ## Grafik und Animation
 
 **Der Hof verbindet eine rautenförmige Karte mit beweglichen 2D-Teilen und echten 3D-Figuren.** Das lässt sich an zusammengehörigen Ressourcen zeigen. So referenziert `mobj:t_paul_rescue_scene_3d_1` drei 3D-Figuren, ihre eigenen Hilfsanimationen und dreimal den Schatten-Sprite `spr:player_shadow_new`. Für dieselbe Figur gibt es je nach Rolle verschiedene Darstellungen, etwa `mobj:3d_kate` und `mobj:kate_npc_new_spine`.
