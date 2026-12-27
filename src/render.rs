@@ -35,6 +35,7 @@ pub struct Renderer {
     gpu: Device,
     queue: Queue,
     world: RenderPipeline,
+    shadows: Option<Shadows>,
     screen: RenderPipeline,
     camera: Buffer,
     view: BindGroup,
@@ -60,13 +61,26 @@ fn upload(g: &Device, q: &Queue, b: &mut Buffer, bytes: &[u8]) {
         q.write_buffer(b, 0, bytes)
     }
 }
+struct Shadows {
+    map: TextureView,
+    shader: RenderPipeline,
+    bind: BindGroup,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Landscape,
+    Interface,
+    Silhouette,
+}
 fn pipeline(
     g: &Device,
     code: &str,
     fmt: TextureFormat,
     samples: u32,
-    is_3d: bool,
+    stage: Stage,
 ) -> RenderPipeline {
+    let is_3d = stage != Stage::Interface;
+    let shadow = stage == Stage::Silhouette;
     let shader = g.create_shader_module(ShaderModuleDescriptor {
         label: None,
         source: ShaderSource::Wgsl(code.into()),
@@ -96,12 +110,12 @@ fn pipeline(
         layout: None,
         vertex: VertexState {
             module: &shader,
-            entry_point: Some("vs"),
+            entry_point: Some(if shadow { "project_light" } else { "vs" }),
             compilation_options: Default::default(),
             buffers: if is_3d { &models } else { &overlays },
         },
         primitive: Default::default(),
-        depth_stencil: is_3d.then_some(DepthStencilState {
+        depth_stencil: (stage == Stage::Landscape).then_some(DepthStencilState {
             format: DEPTH,
             depth_write_enabled: Some(true),
             depth_compare: Some(CompareFunction::LessEqual),
@@ -114,20 +128,20 @@ fn pipeline(
         },
         fragment: Some(FragmentState {
             module: &shader,
-            entry_point: Some(
-                if matches!(
-                    fmt,
-                    TextureFormat::Bgra8UnormSrgb | TextureFormat::Rgba8UnormSrgb
-                ) {
-                    "srgb"
-                } else {
-                    "fs"
-                },
-            ),
+            entry_point: Some(if shadow {
+                "mask"
+            } else if matches!(
+                fmt,
+                TextureFormat::Bgra8UnormSrgb | TextureFormat::Rgba8UnormSrgb
+            ) {
+                "srgb"
+            } else {
+                "fs"
+            }),
             compilation_options: Default::default(),
             targets: &[Some(ColorTargetState {
                 format: fmt,
-                blend: Some(BlendState::ALPHA_BLENDING),
+                blend: (!shadow).then_some(BlendState::ALPHA_BLENDING),
                 write_mask: ColorWrites::ALL,
             })],
         }),
@@ -269,21 +283,92 @@ impl Renderer {
             info.backend, info.name, config.width, config.height, max_width, samples
         );
         surface.configure(&gpu, &config);
-        let world = pipeline(&gpu, include_str!("valley.wgsl"), COLOR, samples, true);
-        let screen = pipeline(&gpu, include_str!("screen.wgsl"), config.format, 1, false);
+        let world = pipeline(
+            &gpu,
+            include_str!("valley.wgsl"),
+            COLOR,
+            samples,
+            Stage::Landscape,
+        );
+        let screen = pipeline(
+            &gpu,
+            include_str!("screen.wgsl"),
+            config.format,
+            1,
+            Stage::Interface,
+        );
         let camera = gpu.create_buffer(&BufferDescriptor {
             label: None,
             size: size_of::<[[f32; 4]; 12]>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        // A single-channel projection avoids optional depth sampling features.
+        let enabled = !low && std::env::var_os("JOE_NO_SHADOWS").is_none();
+        let size = if !enabled {
+            1
+        } else if cfg!(target_os = "android") {
+            512
+        } else {
+            1024
+        };
+        let map = gpu
+            .create_texture(&TextureDescriptor {
+                label: Some("Ground shadows"),
+                texture_binding_view_dimension: None,
+                size: Extent3d {
+                    width: size,
+                    height: size,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::R8Unorm,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let sampler = gpu.create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..Default::default()
+        });
         let view = gpu.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &world.get_bind_group_layout(0),
-            entries: &[BindGroupEntry {
-                binding: 0,
-                resource: camera.as_entire_binding(),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(&map),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+        let shadows = enabled.then(|| {
+            let shader = pipeline(
+                &gpu,
+                include_str!("valley.wgsl"),
+                TextureFormat::R8Unorm,
+                1,
+                Stage::Silhouette,
+            );
+            let bind = gpu.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &shader.get_bind_group_layout(0),
+                entries: &[BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                }],
+            });
+            Shadows { map, shader, bind }
         });
         let batches = std::array::from_fn(|i| {
             let v = geo::mesh(i);
@@ -305,6 +390,7 @@ impl Renderer {
             config,
             surface,
             world,
+            shadows,
             screen,
             camera,
             view,
@@ -319,6 +405,7 @@ impl Renderer {
         if w == 0 || h == 0 {
             return;
         }
+        eprintln!("Output {}x{}", w, h);
         self.config.width = w;
         self.config.height = h;
         self.surface.configure(&self.gpu, &self.config);
@@ -329,6 +416,25 @@ impl Renderer {
             self.max_width,
             self.samples,
         );
+    }
+    fn instances(&self, pass: &mut RenderPass<'_>, scene: &Scene, ground: bool) {
+        for i in [
+            geo::BOX,
+            geo::TRI,
+            geo::TUBE,
+            geo::BALL,
+            geo::SMALL,
+            geo::SHADE,
+        ] {
+            let batch = &self.batches[i];
+            let count = scene.sets[i].len() as u32;
+            if count == 0 || (!ground && i == geo::SHADE) {
+                continue;
+            }
+            pass.set_vertex_buffer(0, batch.mesh.slice(..));
+            pass.set_vertex_buffer(1, batch.instances.slice(..));
+            pass.draw(0..batch.count, 0..count);
+        }
     }
     pub fn draw(
         &mut self,
@@ -347,8 +453,12 @@ impl Renderer {
             _ => anyhow::bail!("Surface validation failed"),
         };
         let frameview = frame.texture.create_view(&Default::default());
+        let mut settings = cam.data();
+        if self.shadows.is_none() {
+            settings[2][3] = 0.;
+        }
         self.queue
-            .write_buffer(&self.camera, 0, cast_slice(&cam.data()));
+            .write_buffer(&self.camera, 0, cast_slice(&settings));
         for (batch, instances) in self.batches.iter_mut().zip(&scene.sets) {
             upload(
                 &self.gpu,
@@ -359,6 +469,24 @@ impl Renderer {
         }
         upload(&self.gpu, &self.queue, &mut self.ink, cast_slice(strokes));
         let mut cmd = self.gpu.create_command_encoder(&Default::default());
+        if let Some(shadows) = &self.shadows {
+            let mut pass = cmd.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Project sunlight"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &shadows.map,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations {
+                        load: LoadOp::Clear(Color::BLACK),
+                        store: StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&shadows.shader);
+            pass.set_bind_group(0, &shadows.bind, &[]);
+            self.instances(&mut pass, scene, false);
+        }
         let tar = &self.targets;
         {
             let mut pass = cmd.begin_render_pass(&RenderPassDescriptor {
@@ -392,23 +520,7 @@ impl Renderer {
             });
             pass.set_pipeline(&self.world);
             pass.set_bind_group(0, &self.view, &[]);
-            for i in [
-                geo::BOX,
-                geo::TRI,
-                geo::TUBE,
-                geo::BALL,
-                geo::SMALL,
-                geo::SHADE,
-            ] {
-                let batch = &self.batches[i];
-                let count = scene.sets[i].len() as u32;
-                if count == 0 {
-                    continue;
-                }
-                pass.set_vertex_buffer(0, batch.mesh.slice(..));
-                pass.set_vertex_buffer(1, batch.instances.slice(..));
-                pass.draw(0..batch.count, 0..count);
-            }
+            self.instances(&mut pass, scene, true);
         }
         let overlay = |cmd: &mut CommandEncoder, view: &TextureView| {
             let mut pass = cmd.begin_render_pass(&RenderPassDescriptor {

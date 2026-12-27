@@ -191,7 +191,8 @@ impl Scene {
                 && v.lag > 0.
                 && v.zoom[0] > 0.
                 && (v.zoom[0]..=v.zoom[1]).contains(&v.width)
-                && v.light[..3].iter().any(|x| *x != 0.),
+                && v.light[1] > 0.
+                && (0.0..=1.0).contains(&v.light[3]),
             "view"
         );
         for a in [

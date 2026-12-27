@@ -1,5 +1,28 @@
 struct View { center: vec2f, size: vec2f, axis: vec4f, light: vec4f, river: vec4f, pool: vec4f, roads: array<vec4f,5>, radii: vec4f, last: vec4f }
 @group(0) @binding(0) var<uniform> camera: View;
+@group(0) @binding(1) var shadow_map:texture_2d<f32>;
+@group(0) @binding(2) var filtering:sampler;
+fn span()->f32{return length(vec2f(camera.size.x,camera.size.y/camera.axis.z));}
+@vertex fn project_light(@location(0) p:vec3f,@location(2) x:vec4f,
+ @location(3) y:vec4f,@location(4) z:vec4f,@location(5) color:vec4f)->@builtin(position) vec4f{
+ var q=p;
+ if(color.w>=1.){let radius=mix(1.,color.w-1.,p.y);q=vec3f(p.x*radius,p.y,p.z*radius);}
+ let pos=mat3x3f(x.xyz,y.xyz,z.xyz)*q+vec3f(x.w,y.w,z.w);
+ let planar=pos.xz-camera.center-pos.y*camera.light.xz/camera.light.y;
+ return vec4f(planar*vec2f(2.,-2.)/span(),0.,1.);
+}
+@fragment fn mask()->@location(0) vec4f{return vec4f(1.);}
+fn shading(p:vec2f)->vec3f{
+ if(camera.light.w<=0.){return vec3f(1.);}
+ let at=(p-camera.center)/span()+0.5;
+ let d=vec2f(0.7)/vec2f(textureDimensions(shadow_map));
+ let r=vec2f(d.x,-d.y);
+ let cover=(textureSampleLevel(shadow_map,filtering,at+d,0.).x+
+            textureSampleLevel(shadow_map,filtering,at-d,0.).x+
+            textureSampleLevel(shadow_map,filtering,at+r,0.).x+
+            textureSampleLevel(shadow_map,filtering,at-r,0.).x)*0.25;
+ return vec3f(1.)-cover*camera.light.w*vec3f(1.,0.88,0.42);
+}
 struct V {
  @builtin(position) pos: vec4f,
  @location(0) color: vec3f,
@@ -62,9 +85,9 @@ fn terrain(p:vec2f)->vec3f{
  return mix(water,earth,smoothstep(-0.025,0.025,margin))+(variation-0.51)*0.065+(speckle-0.5)*0.032;
 }
 @fragment fn fs(v:V)->@location(0) vec4f{
- if(v.flag== -3.){return vec4f(terrain(v.world.xz),1.);}
+ if(v.flag== -3.){return vec4f(terrain(v.world.xz)*shading(v.world.xz),1.);}
  if(v.flag== -1.0){
-   return vec4f(v.color,0.37*(1.0-smoothstep(0.14,1.0,dot(v.uv,v.uv))));
+   return vec4f(v.color,0.30*(1.0-smoothstep(0.14,1.0,dot(v.uv,v.uv))));
  }
  let eye=vec3f(-camera.axis.y*camera.axis.w,camera.axis.z,camera.axis.x*camera.axis.w);
  var n=normalize(v.normal);
