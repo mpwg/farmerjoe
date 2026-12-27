@@ -454,6 +454,7 @@ impl Renderer {
         };
         let frameview = frame.texture.create_view(&Default::default());
         let mut settings = cam.data();
+        settings[11][1] = scene.time;
         if self.shadows.is_none() {
             settings[2][3] = 0.;
         }

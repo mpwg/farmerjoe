@@ -153,6 +153,7 @@ impl Random {
 pub fn compose(s: &mut Scene, g: &Game, m: &Motion, t: f32, effects: &[crate::bazaar::Transfer]) {
     let v = VALLEY.get().expect("world::init");
     s.clear();
+    s.time = t;
     s.ground();
     let mut random = v.vegetation.draw(s);
     v.river.draw(s, t);

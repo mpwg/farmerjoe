@@ -27,6 +27,7 @@ pub const KINDS: usize = 6;
 #[derive(Default)]
 pub struct Scene {
     pub sets: [Vec<Instance>; KINDS],
+    pub time: f32,
 }
 pub fn rgb(c: u32) -> P {
     [
@@ -69,10 +70,11 @@ impl Scene {
         self.add(kind, p, Mat3::from_diagonal(s.into()), c, 0.)
     }
     pub fn cube(&mut self, p: P, s: P, c: u32) {
-        self.add(BOX, p, Mat3::from_diagonal(s.into()), c, 0.)
+        self.oriented(p, Mat3::from_diagonal(s.into()), c)
     }
     pub fn oriented(&mut self, p: P, basis: Mat3, c: u32) {
-        self.add(BOX, p, basis, c, 0.)
+        // The shader gives planar faces a narrow painted bevel.
+        self.add(BOX, p, basis, c, -4.)
     }
     pub fn rotated(&mut self, p: P, s: P, rx: f32, ry: f32, rz: f32, c: u32) {
         let m = Mat3::from_euler(EulerRot::XYZ, rx, ry, rz) * Mat3::from_diagonal(s.into());
