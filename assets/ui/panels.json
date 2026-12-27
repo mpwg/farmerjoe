@@ -14,16 +14,20 @@
     "sound": {"at": [126, 97], "size": 88}, "slots": {"at": [276, 97], "size": 88}
   },
   "book": {
-    "flower": [-249, -38], "butterfly": [-102, -38], "fox": [-174, 92],
-    "waterfall": [100, -23], "relic": [242, 46], "size": 104,
-    "complete": {"at": [34, 34], "size": 47},
-    "hidden": {"at": [0, 0], "radius": 48, "color": "#fff0c7", "alpha": 0.54},
-    "unknown": "#f6dfad"
+    "waterfall": [-270, -40], "flower": [-168, -40], "butterfly": [-66, -40],
+    "fox": [-221, 78], "relic": [-115, 78], "size": 87,
+    "complete": {"at": [29, 29], "size": 39}, "unknown": "#f6dfad",
+    "prize": {"at": [94, -38], "size": 114}, "reward": [236, -36],
+    "action": [170, 81], "action_size": [220, 92], "radius": 34,
+    "lens": {"at": [-44, -3], "size": 57}, "objective": {"at": [43, -4], "size": 69},
+    "collected": {"at": [0, -3], "size": 70}
   },
   "map": {
     "home": {"at": [-220, 46], "size": 124}, "waterfall": {"at": [213, -28], "size": 120},
     "lock": {"at": [254, 12], "size": 51},
-    "joe_home": [-125, 4], "joe_away": [131, 4], "joe_size": 62,
+    "joe_home": [-125, 4], "joe_away": [119, 4], "joe_size": 62,
+    "flower": {"at": [311, -22], "size": 62}, "fox": {"at": [200, 94], "size": 62},
+    "relic": {"at": [268, 132], "size": 62}, "complete": {"at": [19, 20], "size": 28},
     "valley_start_x_metres": 7
   },
   "bag": {

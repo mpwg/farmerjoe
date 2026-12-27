@@ -13,6 +13,9 @@ use std::{
 };
 
 use crate::level::{market, scene};
+pub const DISCOVERIES: u32 = 5;
+pub const FESTIVAL_COINS: u32 = 12;
+const BLOOM_SECONDS: f32 = 12.;
 pub fn bridge() -> f32 {
     scene().river.bridge
 }
@@ -101,6 +104,8 @@ pub struct Game {
     pub fox: bool,
     pub waterfall: bool,
     pub relic: bool,
+    #[serde(default)]
+    pub festival: bool,
 }
 impl Default for Game {
     fn default() -> Self {
@@ -116,6 +121,7 @@ impl Default for Game {
             fox: false,
             waterfall: false,
             relic: false,
+            festival: false,
         }
     }
 }
@@ -140,6 +146,7 @@ impl Game {
                 && (!g.butterfly || g.growth >= 1.)
                 && (0.0..=1.0).contains(&g.growth)
                 && (g.planted || g.growth == 0.)
+                && (!g.festival || g.book() == DISCOVERIES)
                 && (!g.farm.staff[3] || g.found),
             "invalid save"
         );
@@ -157,13 +164,40 @@ impl Game {
         .filter(|v| *v)
         .count() as u32
     }
+    /// Old farms and out-of-order discoveries use the same route as new ones.
+    pub fn next_find(&self) -> Option<Spot> {
+        if !self.found || !self.waterfall {
+            Some(Spot::Flower)
+        } else if !self.planted {
+            Some(Spot::Garden)
+        } else if !self.fox {
+            Some(Spot::Fox)
+        } else if !self.relic {
+            Some(Spot::Relic)
+        } else if !self.butterfly {
+            Some(Spot::Garden)
+        } else {
+            None
+        }
+    }
+    pub fn bloom_left(&self) -> u32 {
+        ((1. - self.growth) * BLOOM_SECONDS).ceil() as u32
+    }
+    pub fn celebrate(&mut self) -> bool {
+        if self.festival || self.book() != DISCOVERIES {
+            return false;
+        }
+        self.festival = true;
+        self.farm.coins = self.farm.coins.saturating_add(FESTIVAL_COINS);
+        true
+    }
     pub fn tick(&mut self, dt: f32) {
         self.farm.tick(dt);
         self.grow(dt)
     }
     fn grow(&mut self, dt: f32) {
         if self.planted {
-            self.growth = (self.growth + dt / 12.).min(1.);
+            self.growth = (self.growth + dt / BLOOM_SECONDS).min(1.);
         }
     }
     pub fn action(&mut self, a: Action) -> bool {

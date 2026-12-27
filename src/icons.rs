@@ -20,7 +20,7 @@ icons! {
     Wheat, Carrot, Cabbage, Flour, Bread, Milk, Egg, Cow, Hen, Mill, Shop,
     Bed, Worker, Order, Check, Cross, Plus, Arrow, Lock, Sound, Mute,
     Waterfall, Shovel, Basket, Star, Back, Import, Export, Tomato,
-    LevelStar, Guide, Pin, AlbumPage, ValleyMap, GateMath,
+    LevelStar, Guide, Pin, AlbumPage, ValleyMap, GateMath, Crystal, Lens, Balloons,
 }
 
 #[derive(Clone, Copy, Deserialize)]

@@ -103,3 +103,89 @@ fn all_panels_render_with_matching_touch_targets() {
         }
     }
 }
+
+fn tap_command(p: &mut crate::play::Play, cmd: Cmd) {
+    p.paint();
+    let at = p
+        .hud
+        .buttons
+        .iter()
+        .find(|b| b.2 == cmd)
+        .unwrap_or_else(|| panic!("missing {cmd:?} in {:?}", p.panel))
+        .0;
+    assert_eq!(p.hud.hit(at), Some(cmd));
+    p.tap(at);
+}
+
+#[test]
+fn expedition_from_shortcuts_to_the_saved_festival() {
+    use crate::play::Play;
+    let dir = std::env::temp_dir().join(format!("joe-expedition-{}", std::process::id()));
+    let mut p = Play::new(dir.clone()).unwrap();
+    let dt = 1. / 60.;
+    p.command(Cmd::Celebrate);
+    assert!(!p.game.festival);
+    tap_command(&mut p, Cmd::Menu(Panel::Book));
+    assert!(!p.hud.buttons.iter().any(|b| b.2 == Cmd::Celebrate));
+    let before = p.game.farm.time;
+    p.tick(1., Vec2::ZERO);
+    assert_eq!(p.game.farm.time, before);
+    tap_command(&mut p, Cmd::Cancel);
+    // Take the fox out of order. The book must skip the completed step.
+    for (panel, spot) in [
+        (Panel::Map, Spot::Fox),
+        (Panel::Book, Spot::Flower),
+        (Panel::Book, Spot::Garden),
+        (Panel::Map, Spot::Relic),
+        (Panel::Book, Spot::Garden),
+    ] {
+        if p.game.planted && spot == Spot::Garden {
+            for _ in 0..=p.game.bloom_left() * 60 {
+                p.tick(dt, Vec2::ZERO);
+            }
+        }
+        tap_command(&mut p, Cmd::Menu(panel));
+        assert_eq!(p.panel, panel);
+        if panel == Panel::Book {
+            assert_eq!(p.game.next_find(), Some(spot));
+            p.paint();
+            let button = p.cam.screen * 0.5 + ui().panels.book.action;
+            assert_eq!(p.hud.hit(button), Some(Cmd::Go(spot)));
+            p.tap(button);
+        } else {
+            tap_command(&mut p, Cmd::Go(spot));
+        }
+        assert_eq!(p.motion.goal, Some(spot));
+        for _ in 0..600 {
+            p.tick(dt, Vec2::ZERO);
+            if p.motion.goal.is_none() {
+                break;
+            }
+        }
+        assert!(p.motion.goal.is_none());
+    }
+    assert_eq!(p.game.book(), DISCOVERIES);
+    assert_eq!(p.panel, Panel::Book);
+    let balance = p.game.farm.coins;
+    tap_command(&mut p, Cmd::Celebrate);
+    assert_eq!(p.panel, Panel::World);
+    assert_eq!(p.game.farm.coins, balance + FESTIVAL_COINS);
+    drop(p);
+    let mut loaded = Play::new(dir.clone()).unwrap();
+    assert!(loaded.game.festival);
+    tap_command(&mut loaded, Cmd::Menu(Panel::Book));
+    loaded.command(Cmd::Celebrate);
+    assert_eq!(loaded.game.farm.coins, balance + FESTIVAL_COINS);
+    assert_eq!(loaded.game.next_find(), None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn legacy_farm_can_only_claim_after_all_finds() {
+    let mut old = serde_json::to_value(Game::default()).unwrap();
+    old.as_object_mut().unwrap().remove("festival");
+    let mut g = Game::decode(&old.to_string()).unwrap();
+    assert!(!g.festival && !g.celebrate());
+    old["festival"] = true.into();
+    assert!(Game::decode(&old.to_string()).is_err());
+}

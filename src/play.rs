@@ -169,6 +169,24 @@ impl Play {
             }
             Panel::Recipe(Action::Bake) => self.voice("Mit Mehl kannst du Brot backen."),
             Panel::Order => self.voice("Ich hätte gern ein Brot. Hilfst du mir?"),
+            Panel::Book => self.voice(match self.game.next_find() {
+                Some(Spot::Flower) => {
+                    "Komm mit über die Brücke! Am Wasserfall wächst eine blaue Sternblume."
+                }
+                Some(Spot::Garden) if !self.game.planted => {
+                    "Pflanze den Samen ins runde Beet auf dem Hof."
+                }
+                Some(Spot::Garden) if self.game.growth < 1. => {
+                    "Bald blüht die Sternblume. Warte am Beet auf den Schmetterling."
+                }
+                Some(Spot::Garden) => "Ein Schmetterling! Besuche ihn am runden Beet.",
+                Some(Spot::Fox) => "Der Fuchs wartet auf der anderen Seite der Brücke.",
+                Some(Spot::Relic) => "Folge dem Fluss und finde den lila Kristall.",
+                None if !self.game.festival => {
+                    "Alle fünf gefunden! Tippe auf den grünen Haken und feiere das Hoffest."
+                }
+                _ => "Dein Entdeckerbuch ist voll. Auf der Karte kannst du die Orte wiedersehen.",
+            }),
             _ => {}
         }
     }
@@ -268,9 +286,13 @@ impl Play {
                 S::Garden if self.game.butterfly => Butterfly,
                 S::Garden => Seed,
                 S::Fox => Fox,
+                S::Relic => Crystal,
                 _ => Star,
             };
             self.feedback(ic);
+            if self.game.next_find().is_none() && !self.game.festival {
+                self.menu(Panel::Book);
+            }
             return;
         }
         match s {
@@ -389,6 +411,14 @@ impl Play {
                 self.menu(p)
             }
             Cmd::Visit(station) => self.visit(station),
+            Cmd::Celebrate if self.panel == Panel::Book && self.game.celebrate() => {
+                self.menu(Panel::World);
+                self.tracking = false;
+                self.cam.center = Station::Counter.pos();
+                self.cam.constrain();
+                self.feedback(Balloons);
+                self.save();
+            }
             Do(a) => self.do_work(a),
             Go(spot) => {
                 self.menu(Panel::World);

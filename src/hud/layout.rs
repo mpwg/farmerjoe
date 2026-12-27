@@ -216,8 +216,14 @@ layout! {
 layout! {
     World {
         version: u32 => version, units: String => hud_points, world_units: String => metres, time_units: String => seconds,
-        counters: Counters, backpack: Widget, stick: Stick, plots_metres: Plots, guide: GuideLayout, discovery: Discovery
+        counters: Counters, backpack: Widget, shortcuts: Shortcuts, stick: Stick, plots_metres: Plots,
+        guide: GuideLayout, discovery: Discovery, harvest: Harvest
     }
+    Shortcuts {
+        map: Widget, storage: Widget, market: Widget, journal: Widget, progress: Row,
+        pip_radius: f32, next: Widget, clock: Vec2, corner: f32
+    }
+    Harvest { height_metres: f32, size: f32, inset: Vec2 => padding, max_width_metres: f32 }
     Counters { inset: Vec2 => padding, height: f32, background: Color, alpha: f32 => fraction, level: Level, wallet: Wallet }
     Level { star: Widget, text_y: f32, text_size: f32, progress: Progress }
     Progress {
@@ -237,7 +243,8 @@ layout! {
     Heights { coop: f32, counter: f32, till: f32, pad: f32 }
     Bounce { amplitude: f32 => signed, radians_per_second: f32 }
     Discovery {
-        flower_height_metres: f32, fox_height_metres: f32, min_inset: Vec2 => padding, max_inset: Vec2 => padding,
+        flower_height_metres: f32, fox_height_metres: f32, relic_height_metres: f32, garden_height_metres: f32,
+        countdown: Widget, min_inset: Vec2 => padding, max_inset: Vec2 => padding,
         bounce: Bounce, icon: Widget, touch: Touch
     }
 }
@@ -257,11 +264,13 @@ layout! {
     Badge { at: Vec2, radius: f32, color: Color, text_size: f32 }
     BookLayout {
         flower: Vec2, butterfly: Vec2, fox: Vec2, waterfall: Vec2, relic: Vec2,
-        size: f32, complete: Widget, hidden: Disc, unknown: Color
+        size: f32, complete: Widget, unknown: Color, prize: Widget, reward: Vec2, action: Vec2,
+        action_size: Vec2 => size, radius: f32, lens: Widget, objective: Widget, collected: Widget
     }
     MapLayout {
         home: Widget, waterfall: Widget, lock: Widget, joe_home: Vec2, joe_away: Vec2,
-        joe_size: f32, valley_start_x_metres: f32 => signed
+        joe_size: f32, valley_start_x_metres: f32 => signed, flower: Widget, fox: Widget,
+        relic: Widget, complete: Widget
     }
     BagLayout { items: Grid, size: f32, count: Widget }
     House {

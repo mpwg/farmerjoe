@@ -1,4 +1,5 @@
 mod canvas;
+mod expedition;
 mod layout;
 use crate::{
     camera::Camera,
@@ -52,6 +53,7 @@ pub enum Cmd {
     Save(bool),
     Retry,
     Look(Spot),
+    Celebrate,
 }
 #[derive(Default)]
 pub struct Canvas {
@@ -148,6 +150,12 @@ fn counters(c: &mut Canvas, g: &Game) {
         wallet.padding + (digits(coins) as f32 * wallet.digit_width).max(wallet.min_text_width);
     let origin = vec2(c.size.x - style.inset.x - width, style.inset.y);
     let half = vec2(width * 0.5, radius);
+    c.amount(
+        origin + ui().world.shortcuts.clock,
+        Glass,
+        g.farm.glasses.into(),
+        Cmd::Menu(Panel::Clock),
+    );
     c.shape(origin + half, half, radius, Vec2::X, background);
     c.icon(origin, &wallet.coin, Coin);
     c.number(
@@ -160,6 +168,21 @@ fn counters(c: &mut Canvas, g: &Game) {
 
 fn plots(c: &mut Canvas, cam: Camera, g: &Game) {
     let scale = cam.scale();
+    let style = &ui().world.harvest;
+    if cam.width <= style.max_width_metres {
+        for (i, plot) in g.farm.plots.iter().enumerate() {
+            let at = cam.project(field(i), style.height_metres);
+            if !at.cmpgt(style.inset).all() || !at.cmplt(c.size - style.inset).all() {
+                continue;
+            }
+            let (ic, color) = match plot {
+                crate::farm::Plot::Ready(_) => (Basket, ui().theme.colors.mint),
+                crate::farm::Plot::Growing(..) => (Glass, ui().theme.colors.cream),
+                crate::farm::Plot::Empty => continue,
+            };
+            c.round(at, style.size, ic, color, Cmd::Go(Spot::Plot(i)));
+        }
+    }
     let style = &ui().world.plots_metres;
     let margin = style.cull_margin * scale;
     for (i, pad) in pads().into_iter().enumerate() {
@@ -239,22 +262,8 @@ fn world(c: &mut Canvas, o: &Overlay<'_>) {
     if let Some(station) = next_station(g) {
         guide(c, o.cam, station, o.t);
     }
-    let pin = &style.discovery;
-    let mut marker = |spot: Spot, height: f32, ic: Icon| {
-        let p = o.cam.project(spot.pos(), height);
-        if p.cmpgt(pin.min_inset).all() && p.cmplt(s - pin.max_inset).all() {
-            let at = p + pin.bounce.offset(o.t);
-            ui().atlas.decoration(c, Pin, at);
-            c.icon(at, &pin.icon, ic);
-            c.button(at + pin.touch.offset, pin.touch.size, Cmd::Go(spot));
-        }
-    };
-    if !g.found {
-        marker(Spot::Flower, pin.flower_height_metres, Flower)
-    }
-    if !g.fox {
-        marker(Spot::Fox, pin.fox_height_metres, Fox)
-    }
+    expedition::markers(c, o);
+    expedition::shortcuts(c, g);
     counters(c, g);
     c.control(
         s,
@@ -381,52 +390,8 @@ fn panel(c: &mut Canvas, o: &Overlay<'_>, center: Vec2) {
             );
             c.control(center, &p.slots, Home, colors.paper, Menu(Panel::Slots));
         }
-        Panel::Book => {
-            let p = &panels.book;
-            ui().atlas.decoration(c, AlbumPage, center);
-            for (pos, ic, done, target) in [
-                (p.flower, Flower, g.found, Spot::Flower),
-                (p.butterfly, Butterfly, g.butterfly, Spot::Garden),
-                (p.fox, Fox, g.fox, Spot::Fox),
-                (p.waterfall, Waterfall, g.waterfall, Spot::Flower),
-                (p.relic, Star, g.relic, Spot::Relic),
-            ] {
-                let at = center + pos;
-                c.round(
-                    at,
-                    p.size,
-                    ic,
-                    if done { colors.mint } else { p.unknown },
-                    Cmd::Look(target),
-                );
-                if done {
-                    c.icon(at, &p.complete, Check)
-                } else {
-                    c.disc(at, &p.hidden)
-                }
-            }
-        }
-        Panel::Map => {
-            let p = &panels.map;
-            ui().atlas.decoration(c, ValleyMap, center);
-            c.control(center, &p.home, Home, colors.sun, Cmd::Fast(false));
-            c.control(
-                center,
-                &p.waterfall,
-                Waterfall,
-                colors.cream,
-                Cmd::Fast(true),
-            );
-            if !g.waterfall {
-                c.icon(center, &p.lock, Lock);
-            }
-            let at = if g.joe[0] > p.valley_start_x_metres {
-                p.joe_away
-            } else {
-                p.joe_home
-            };
-            ui().atlas.icon(c, Worker, center + at, p.joe_size);
-        }
+        Panel::Book => expedition::book(c, g, center),
+        Panel::Map => expedition::map(c, g, center),
         Panel::Bag => {
             let p = &panels.bag;
             for (i, (ic, n)) in [
