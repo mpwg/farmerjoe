@@ -4,15 +4,15 @@
   "tile": 1.25,
   "columns": 5,
   "rows": 2,
-  "first": [-2.5, 0.93],
+  "first": [-2.5, 1.10],
   "well": [-4.65, 0.95],
   "seeds": [-3.35, -1.8],
-  "stand": [2.6, -1.8],
+  "stand": [2.12, -1.8],
   "reach": 0.8,
   "spawn": [0, 0],
   "speed": 4.5,
   "worker_speed": 2.8,
-  "rest": [[-3.85, 2.5], [-2.1, -1.25], [-4.9, -0.3], [3.95, -0.9]],
+  "rest": [[-3.85, 2.5], [-2.1, -1.25], [-4.9, -0.3], [1.13, -0.48]],
   "initial": [
     {"Seeded": 0}, {"Seeded": 2}, "Ripe", "Ripe", "Ripe",
     "Empty", "Empty", "Empty", {"Growing": 16}, {"Growing": 8}
@@ -35,12 +35,12 @@
     {
       "id": "corn", "name": "Mais", "center": [14, 0],
       "price": 120, "value": 8, "growth": 18,
-      "unlock": [15, 35, 65, 125], "wages": [60, 110, 180, 350]
+      "unlock": [20, 40, 70, 125], "wages": [60, 110, 180, 350]
     },
     {
       "id": "carrot", "name": "Karotten", "center": [0, 10],
       "price": 240, "value": 12, "growth": 12,
-      "unlock": [20, 45, 80, 150], "wages": [90, 160, 300, 480]
+      "unlock": [30, 55, 85, 150], "wages": [90, 160, 300, 480]
     }
   ]
 }

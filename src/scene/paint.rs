@@ -32,9 +32,19 @@ impl View<'_> {
                     cam.to_screen(at),
                     Vec2::splat(s.grass_tile * u + 1.),
                     0.,
-                    s.grass_tint,
+                    s.meadow_tint,
                 );
             }
+        }
+        self.meadow(half);
+        for (i, lot) in f.plots.iter().enumerate() {
+            let tint = if game.plots[i].owned {
+                s.grass_tint
+            } else {
+                s.boundary_tint
+            };
+            self.c
+                .paint("grass", cam.to_screen(lot.center), f.size * u, 0., tint);
         }
         for (i, lot) in f.plots.iter().enumerate() {
             let origin = lot.center;
@@ -71,7 +81,7 @@ impl View<'_> {
             self.stations(game, i);
             for (j, worker) in game.plots[i].workers.iter().enumerate() {
                 if let Some(worker) = worker {
-                    self.person("worker", worker.pos, s.worker, 0.);
+                    self.person("worker", worker.pos, s.worker, anim.workers[i][j]);
                     let item = match worker.load {
                         Load::Harvest(source, _) => &f.plots[source].id,
                         _ => ["hoe", "seed", "bucket", "basket"][j],
@@ -108,6 +118,47 @@ impl View<'_> {
                 s.badge * 1.2,
                 [255, 224, 112, 255],
             );
+        }
+    }
+    // Sparse deterministic groves beyond the plots, stable while panning and zooming.
+    fn meadow(&mut self, half: Vec2) {
+        let spacing = self.s.grove_spacing;
+        let lo = ((self.cam.center - half) / spacing).floor().as_ivec2();
+        let hi = ((self.cam.center + half) / spacing).ceil().as_ivec2();
+        for y in lo.y..=hi.y {
+            for x in lo.x..=hi.x {
+                let mut seed =
+                    (x as u32).wrapping_mul(73856093) ^ (y as u32).wrapping_mul(19349663);
+                let mut random = || {
+                    seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                    (seed >> 8) as f32 / (1 << 24) as f32
+                };
+                let center = (vec2(x as f32, y as f32) + vec2(random(), random()) - 0.5) * spacing;
+                let scale = 0.6 + random() * 0.8;
+                let density = random();
+                for (n, Prop(id, offset, size)) in self.s.grove.iter().enumerate() {
+                    if density < 0.44 && n < self.s.grove.len() / 2 {
+                        continue;
+                    }
+                    let at = center + offset * scale;
+                    let size = size * scale;
+                    if self.f.plots.iter().any(|lot| {
+                        (at - lot.center)
+                            .abs()
+                            .cmplt((self.f.size + size) * 0.5)
+                            .all()
+                    }) {
+                        continue;
+                    }
+                    self.c.paint(
+                        id,
+                        self.cam.to_screen(at),
+                        size * self.cam.unit,
+                        0.,
+                        self.s.boundary_tint,
+                    );
+                }
+            }
         }
     }
     fn sprite(&mut self, id: &str, p: Vec2, size: Vec2) {
@@ -210,6 +261,10 @@ impl View<'_> {
             self.object(id, pos, size);
             let at = pos + Vec2::Y * size.y * s.supply_label * 0.5;
             if id == "stand" {
+                for column in 0..plot.stock.min(3) {
+                    let shelf = pos + size * vec2((column as f32 - 1.) * 0.24, 0.12);
+                    self.sprite(item, shelf, size * 0.25);
+                }
                 self.badge(at, item, &plot.stock.to_string(), s.badge, CREAM);
             } else {
                 self.badge(at, item, "", Vec2::splat(s.badge.y * 1.33), CREAM);
@@ -240,7 +295,21 @@ impl View<'_> {
                 Field::Plowed | Field::Seeded(0) => "plowed",
                 _ => "moist",
             };
-            self.sprite(soil, p, Vec2::splat(tile));
+            let at = self.cam.to_screen(p);
+            let w = tile * self.cam.unit;
+            self.c.rect(
+                [at.x - w * 0.5, at.y - w * 0.5, w, w],
+                w * 0.085,
+                s.field_rim,
+            );
+            self.sprite(soil, p, Vec2::splat(tile * 0.99));
+            if matches!(state, Field::Plowed) {
+                for row in 0..4 {
+                    let y = at.y + (row as f32 - 1.5) * w * 0.2;
+                    self.c
+                        .rect([at.x - w * 0.4, y, w * 0.8, w * 0.05], w * 0.025, s.furrow);
+                }
+            }
         }
         for (j, &state) in plot.fields.iter().enumerate() {
             let center = f.field(i, j);

@@ -7,7 +7,7 @@ use crate::{
     hud::{Action, Hud},
     native::Files,
     save::Save,
-    scene::{Animation, Camera, Sale, Scene},
+    scene::{Animation, Camera, Scene},
 };
 use anyhow::Result;
 use glam::Vec2;
@@ -22,7 +22,7 @@ pub struct App {
     canvas: Canvas,
     input: Input,
     anim: Animation,
-    unpaid_time: f32,
+    accumulator: f32,
     autosave: f32,
     away: bool,
 }
@@ -42,7 +42,7 @@ impl App {
             canvas,
             input: Input::default(),
             anim: Animation::default(),
-            unpaid_time: 0.,
+            accumulator: 0.,
             autosave: 0.,
             away: false,
         };
@@ -51,6 +51,7 @@ impl App {
     }
     fn resume(&mut self) -> Result<()> {
         let (seconds, income) = self.save.resume(&self.farm)?;
+        self.anim = Animation::from_game(&self.save.game);
         if seconds >= 30 || income > 0 {
             self.hud.welcome(seconds, income);
         }
@@ -81,7 +82,7 @@ impl App {
     }
     fn stop(&mut self) {
         self.input = Input::default();
-        self.unpaid_time = 0.;
+        self.accumulator = 0.;
         self.anim.steps = 0.;
     }
     pub fn resize(&mut self, size: Vec2) {
@@ -119,7 +120,7 @@ impl App {
             Action::Control(mode) => self.save.control = mode,
             Action::Restart => {
                 *g = Game::new(f);
-                self.anim = Animation::default();
+                self.anim = Animation::from_game(g);
                 self.save.zoom = 1.;
                 self.hud.message("Willkommen auf deinem neuen Hof!");
             }
@@ -155,10 +156,10 @@ impl App {
         }
         let dt = dt.min(0.25);
         self.hud.tick(dt);
-        self.unpaid_time += dt;
-        while self.unpaid_time >= TICK {
+        self.accumulator += dt;
+        while self.accumulator >= TICK {
             self.step();
-            self.unpaid_time -= TICK;
+            self.accumulator -= TICK;
         }
         self.autosave += dt;
         if self.autosave >= 5. {
@@ -176,27 +177,11 @@ impl App {
         } else {
             self.input.route.front().and_then(|&p| g.waypoint(f, p))
         };
-        let before = g.money;
         g.step(f, TICK, target);
         if self.input.route.front() == Some(&g.joe) {
             self.input.route.pop_front();
         }
-        self.anim.steps = if g.joe != prev {
-            self.anim.steps + TICK
-        } else {
-            0.
-        };
-        self.anim.sales.retain_mut(|sale| {
-            sale.age += TICK;
-            sale.age < 1.6
-        });
-        if g.money > before {
-            self.anim.sales.push(Sale {
-                pos: f.stand(g.current(f)),
-                value: g.money - before,
-                age: 0.,
-            });
-        }
+        self.anim.advance(g, f, g.joe != prev, TICK);
     }
     pub fn draw(&mut self) -> &[Vertex] {
         let cam = self.camera();
@@ -217,3 +202,6 @@ impl App {
         &c.vertices
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;

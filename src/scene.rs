@@ -55,6 +55,12 @@ pub struct Scene {
     pub stick_dead_zone: f32,
     grass_tile: f32,
     grass_tint: Color,
+    meadow_tint: Color,
+    grove_spacing: f32,
+    grove: Vec<Prop>,
+    boundary_tint: Color,
+    field_rim: Color,
+    furrow: Color,
     shadow: Color,
     footprint: Vec2,
     walk: Walk,
@@ -82,6 +88,40 @@ pub struct Scene {
 pub struct Animation {
     pub steps: f32,
     pub sales: Vec<Sale>,
+    pub workers: Vec<[f32; 4]>,
+    last: Vec<(u64, [Option<crate::game::Worker>; 4])>,
+}
+impl Animation {
+    pub fn from_game(game: &Game) -> Self {
+        Self {
+            workers: vec![[0.; 4]; game.plots.len()],
+            last: game.plots.iter().map(|p| (p.sold, p.workers)).collect(),
+            ..Self::default()
+        }
+    }
+    pub fn advance(&mut self, game: &Game, farm: &Farm, moved: bool, dt: f32) {
+        self.steps = if moved { self.steps + dt } else { 0. };
+        self.sales.retain_mut(|a| {
+            a.age += dt;
+            a.age < 1.6
+        });
+        for (i, p) in game.plots.iter().enumerate() {
+            let (sold, people) = &mut self.last[i];
+            if p.sold > *sold {
+                self.sales.push(Sale {
+                    pos: farm.stand(i),
+                    value: (p.sold - *sold).saturating_mul(farm.plots[i].value),
+                    age: 0.,
+                });
+            }
+            *sold = p.sold;
+            for (j, prev) in people.iter_mut().enumerate() {
+                let t = &mut self.workers[i][j];
+                *t = if p.workers[j] != *prev { *t + dt } else { 0. };
+                *prev = p.workers[j];
+            }
+        }
+    }
 }
 pub struct Sale {
     pub pos: Vec2,
@@ -130,6 +170,7 @@ impl Scene {
         let local = |v: Vec2| v.abs().cmple(farm.size * 0.5).all();
         ensure!(
             self.grass_tile >= farm.tile
+                && self.grove_spacing >= farm.tile
                 && self.road_tile >= farm.reach * 0.25
                 && self.fence.size.x >= farm.reach * 0.25
                 && positive(self.fence.inset)
@@ -159,7 +200,7 @@ impl Scene {
         for (i, road) in self.roads.iter().enumerate() {
             ensure!(road.iter().all(|p| local(*p)), "Weg {i}");
         }
-        for Prop(id, at, size) in self.props.iter().chain(&self.border) {
+        for Prop(id, at, size) in self.props.iter().chain(&self.border).chain(&self.grove) {
             ensure!(
                 canvas.has(id) && local(*at) && valid(*size),
                 "Objekt {id} bei {at}"
@@ -168,7 +209,7 @@ impl Scene {
         for id in [
             "grass", "sand", "fence", "sign", "shed", "well", "stand", "bare", "plowed", "moist",
             "sprout", "shoots", "bucket", "seed", "coin", "hoe", "basket", "bag", "map", "joe",
-            "worker", "buyer1", "buyer2",
+            "worker", "buyer1", "buyer2", "hat",
         ] {
             ensure!(canvas.has(id), "Grafik {id} fehlt in art.json");
         }
