@@ -63,6 +63,8 @@ pub struct Farm {
     pub time: f32,
     pub glasses: u8,
     pub order: bool,
+    #[serde(default)]
+    routine_order: bool,
     pub staff: [bool; 7],
     last_date: Option<i64>,
     remainder: f64,
@@ -99,6 +101,7 @@ impl Default for Farm {
             time: 0.0,
             glasses: 2,
             order: false,
+            routine_order: false,
             staff: [false; 7],
             last_date: None,
             remainder: 0.0,
@@ -119,6 +122,7 @@ impl Farm {
             && (0.0..=MILKING).contains(&self.milk_timer)
             && (0.0..=LAYING).contains(&self.egg_timer)
             && self.glasses <= MAX_GLASSES
+            && (self.order || !self.routine_order)
             && self.rooms <= self.staff.len() as u32
             && self.occupied() <= self.rooms
             && self.next_harvest < self.plots.len()
@@ -243,8 +247,8 @@ impl Farm {
             4 => Action::Bake,
             5 => {
                 // Fill one order before selling the remaining stock.
-                let accepted = !self.order && self.act(Action::Order);
-                let delivered = self.bread > 0 && self.act(Action::Order);
+                let accepted = !self.order && self.visit_order(false);
+                let delivered = self.bread > 0 && self.visit_order(false);
                 let sold = self.act(Action::Sell);
                 return accepted || delivered || sold;
             }
@@ -275,6 +279,31 @@ impl Farm {
         value.min(u64::from(u32::MAX)) as u32
     }
 
+    // Only Joe's personal requests award a time bonus. Otherwise a staffed farm
+    // could refill all hourglasses during the very skip that consumed one.
+    fn visit_order(&mut self, personal: bool) -> bool {
+        if !self.order {
+            self.order = true;
+            self.routine_order = !personal;
+            return true;
+        }
+        if self.bread == 0 {
+            return false;
+        }
+        self.bread -= 1;
+        self.order = false;
+        self.orders_done = self.orders_done.saturating_add(1);
+        let bonus = personal || !self.routine_order;
+        self.routine_order = false;
+        let full = self.glasses == MAX_GLASSES;
+        self.coins = self
+            .coins
+            .saturating_add(if bonus && full { 18 } else { 12 });
+        if bonus && !full {
+            self.glasses += 1;
+        }
+        true
+    }
     pub fn act(&mut self, action: Action) -> bool {
         match action {
             Action::Plot(i, seed) => match self.plots.get_mut(i) {
@@ -330,17 +359,7 @@ impl Farm {
                 self.coins -= self.cost(job);
                 self.staff[job] = true;
             }
-            Action::Order if !self.order => self.order = true,
-            Action::Order if self.bread > 0 => {
-                self.bread -= 1;
-                self.order = false;
-                self.orders_done = self.orders_done.saturating_add(1);
-                let full = self.glasses == MAX_GLASSES;
-                self.coins = self.coins.saturating_add(if full { 18 } else { 12 });
-                if !full {
-                    self.glasses += 1;
-                }
-            }
+            Action::Order => return self.visit_order(true),
             Action::Skip if self.glasses > 0 => {
                 self.glasses -= 1;
                 self.tick(600.0);
@@ -482,10 +501,10 @@ mod tests {
         farm.tick(6.0);
         assert!(!farm.order);
         assert_eq!((farm.bread, farm.orders_done), (0, 1));
-        assert_eq!((farm.coins, farm.glasses), (4 + 12 + 6, 3));
+        assert_eq!((farm.coins, farm.glasses), (4 + 12 + 6, 2));
         farm.tick(6.0);
         assert!(farm.order);
-        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (1, 22, 3));
+        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (1, 22, 2));
     }
 
     #[test]
@@ -501,7 +520,7 @@ mod tests {
         };
         farm.tick(6.0);
         assert_eq!((farm.bread, farm.orders_done), (0, 1));
-        assert_eq!((farm.coins, farm.glasses), (18, MAX_GLASSES));
+        assert_eq!((farm.coins, farm.glasses), (12, MAX_GLASSES));
     }
 
     #[test]
@@ -534,6 +553,34 @@ mod tests {
         assert_eq!(solo.eggs, 1);
     }
 
+    #[test]
+    fn staffed_farm_cannot_chain_skips_forever() {
+        let mut f = Farm {
+            rooms: 7,
+            staff: [true; 7],
+            ..Farm::default()
+        };
+        assert!(f.act(Skip) && f.act(Skip) && f.act(Skip));
+        assert!(f.orders_done > 1);
+        assert_eq!(f.glasses, 0);
+        assert!(!f.act(Skip));
+    }
+    #[test]
+    fn personal_order_bonus_survives_staff_handoff() {
+        let mut f = Farm {
+            bread: 1,
+            rooms: 1,
+            ..Farm::default()
+        };
+        assert!(f.act(Order));
+        f.staff[5] = true;
+        f.tick(6.);
+        assert_eq!((f.orders_done, f.glasses), (1, 3));
+        f.tick(6.);
+        f.bread = 1;
+        assert!(f.act(Order));
+        assert_eq!((f.orders_done, f.glasses), (2, 4));
+    }
     #[test]
     fn skipping_matches_normal_play_including_shift_and_day_boundaries() {
         let mut skip = Farm {
