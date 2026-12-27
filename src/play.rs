@@ -191,8 +191,11 @@ impl Play {
         }
         self.dirty = true;
         let level = self.game.market.load.len();
-        if !self.motion.moving && matches!(event, Event::Sold(..) | Event::Collect(_)) {
-            self.motion.yaw = 0.;
+        if !self.motion.moving
+            && let Some(place) = Station::at(pos)
+        {
+            let face = place.pos() - pos;
+            self.motion.yaw = face.x.atan2(face.y);
         }
         let sound = match event {
             Event::Sold(..) => 2,

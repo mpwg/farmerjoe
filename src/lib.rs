@@ -307,6 +307,9 @@ impl App {
         self.focused = false
     }
     fn update(&mut self, el: &ActiveEventLoop) -> anyhow::Result<()> {
+        if el.exiting() {
+            return Ok(());
+        }
         let Some(window) = &self.window else {
             return Ok(());
         };

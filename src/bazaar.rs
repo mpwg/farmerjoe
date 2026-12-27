@@ -4,7 +4,7 @@ use crate::{
     game::{Game, Motion},
     geo::Scene,
     level::market,
-    market::{Event, Goods, Market, Station, lanes},
+    market::{Event, Goods, Market, Station, TURNOVER_SECONDS, lanes},
     models,
 };
 use anyhow::{Context, Result, ensure};
@@ -76,6 +76,8 @@ struct Settings {
 }
 #[derive(Deserialize)]
 struct Shopper {
+    pause: f32,
+    inbound: f32,
     offset: f32,
     fan: f32,
     exit: f32,
@@ -111,7 +113,10 @@ pub fn init() -> Result<()> {
             && cfg.time == "s"
             && cfg.angles == "rad"
             && cfg.layer > 0.
-            && cfg.animation.duration > 0.,
+            && cfg.animation.duration > 0.
+            && cfg.shopper.inbound > 0.
+            && cfg.shopper.pause >= cfg.animation.duration
+            && cfg.shopper.inbound + cfg.shopper.pause < TURNOVER_SECONDS,
         "market/motion.json: units or motion"
     );
     let sheet: Sheet = assets::load(&cfg.file)?;
@@ -198,7 +203,7 @@ fn coop(s: &mut Scene, trays: u8, t: f32) {
         box_of(s, p, y, 0., Goods::Eggs)
     }
 }
-fn checkout(s: &mut Scene, m: &Market, t: f32) {
+fn checkout(s: &mut Scene, m: &Market, t: f32, effects: &[Transfer]) {
     let c = &market().counter;
     let cfg = &art().settings;
     let v = cfg.till_stride;
@@ -214,12 +219,13 @@ fn checkout(s: &mut Scene, m: &Market, t: f32) {
     }
     let d = &cfg.shopper;
     for (i, buyer) in m.buyers.iter().enumerate() {
-        let n = buyer.away;
-        let leaving = n > 12;
+        let remaining = m.return_in(buyer);
+        let leaving = remaining > d.inbound;
+        let depart = TURNOVER_SECONDS - d.pause;
         let f = if leaving {
-            (25. - n as f32) / 13.
+            ((depart - remaining) / (depart - d.inbound)).max(0.)
         } else {
-            n as f32 / 12.
+            remaining / d.inbound
         };
         let id = (i as u32 + buyer.deals.wrapping_sub(u32::from(leaving)) % 6) % 6;
         let lane = lanes()[i];
@@ -231,11 +237,26 @@ fn checkout(s: &mut Scene, m: &Market, t: f32) {
         } else {
             PI + offset * d.facing
         };
-        let walk = if n > 0 { 1. } else { 0. };
+        let walk = f32::from(f > 0.);
         models::customer(s, x, p.y, yaw, walk, t + i as f32 * d.phase, id as u8);
         if let Some(item) = buyer.item {
-            if n == 0 {
-                box_of(s, vec2(lane, c.pos.y), d.shelf, 0., item)
+            if f == 0. {
+                let flying = effects
+                    .iter()
+                    .filter(|fx| {
+                        matches!(fx.event,Event::Sold(index,_) if index==i)
+                            && fx.age < duration() * 0.5
+                    })
+                    .count();
+                for layer in 0..usize::from(buyer.quantity).saturating_sub(flying) {
+                    box_of(
+                        s,
+                        vec2(lane, c.pos.y),
+                        d.shelf + cfg.layer * layer as f32,
+                        0.,
+                        item,
+                    )
+                }
             } else if leaving {
                 let col = d.colors[item as usize];
                 let arm = d.basket;
@@ -279,7 +300,7 @@ pub fn draw(s: &mut Scene, g: &Game, m: &Motion, t: f32, effects: &[Transfer]) {
     let cfg = &art().settings;
     let market = &g.market;
     coop(s, market.trays, t);
-    checkout(s, market, t);
+    checkout(s, market, t, effects);
     fields(s, market, t);
     let [x, z] = g.joe;
     let walk = f32::from(m.moving);
@@ -338,7 +359,8 @@ pub fn draw(s: &mut Scene, g: &Game, m: &Motion, t: f32, effects: &[Transfer]) {
                     box_of(
                         s,
                         start.lerp(end, ratio),
-                        h + (cfg.shopper.shelf - h) * ratio + lift,
+                        h + (cfg.shopper.shelf - h) * ratio
+                            + cfg.animation.arc * (PI * ratio).sin(),
                         f.yaw * (1. - ratio),
                         item,
                     )

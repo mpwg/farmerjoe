@@ -14,6 +14,9 @@ pub fn lanes() -> [f32; 4] {
 }
 pub const PRICES: [u32; 2] = [24, 48];
 pub const CAP: usize = 10;
+const TURNOVER: u8 = 25;
+const TICKS_PER_SECOND: f32 = 10.;
+pub const TURNOVER_SECONDS: f32 = TURNOVER as f32 / TICKS_PER_SECOND;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Goods {
     Eggs,
@@ -100,7 +103,7 @@ impl Buyer {
         }
     }
     fn depart(&mut self) {
-        self.away = 25;
+        self.away = TURNOVER;
         self.deals = self.deals.wrapping_add(1);
     }
 }
@@ -138,6 +141,9 @@ impl Default for Market {
     }
 }
 impl Market {
+    pub fn return_in(&self, buyer: &Buyer) -> f32 {
+        (f32::from(buyer.away) - self.sub as f32).max(0.) / TICKS_PER_SECOND
+    }
     pub fn open(&self, i: usize) -> bool {
         self.paid[i] == PRICES[i]
     }
@@ -151,16 +157,19 @@ impl Market {
                     && self.ripe[i] <= 6
                     && (self.open(i) || self.ripe[i] == 0)
             })
-            && self
-                .buyers
-                .iter()
-                .all(|b| b.away <= 25 && b.quantity <= 2 && (b.quantity == 0) == b.item.is_none())
+            && self.buyers.iter().all(|b| {
+                b.away <= TURNOVER
+                    && b.quantity <= 2
+                    && (b.quantity == 0) == b.item.is_none()
+                    && (b.away == 0 || b.quantity > 0)
+                    && (b.quantity < 2 || b.away != 0)
+            })
     }
     pub fn step(&mut self, dt: f32, pos: Option<Vec2>, farm: &mut Farm) -> Event {
         if !(0.0..=86_400.).contains(&dt) {
             return Event::None;
         }
-        self.sub += f64::from(dt) * 10.;
+        self.sub += f64::from(dt) * f64::from(TICKS_PER_SECOND);
         let mut last = Event::None;
         while self.sub >= 1.0 {
             self.sub -= 1.;

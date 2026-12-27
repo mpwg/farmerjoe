@@ -7,7 +7,7 @@
   "sway":[0.115,0.081,1.4,1.19],"grip":[0.61,0.859],
   "wobble":[0.016,0.038,6.12,0.44],"spin":0.027,
   "till_stride":[0.335,0.955,0.37],"coin_step":0.107,
-  "shopper":{"offset":0.96,"fan":0.61,"exit":4.18,"turn":4.0,"facing":0.119,"phase":0.74,"basket":[0.469,0.44,0.118],"radius":0.098,
+  "shopper":{"pause":0.42,"inbound":1.02,"offset":0.96,"fan":0.61,"exit":4.18,"turn":4.0,"facing":0.119,"phase":0.74,"basket":[0.469,0.44,0.118],"radius":0.098,
     "colors":[16775398,15612710,16763940],"shelf":0.90},
   "animation":{"duration":0.36,"arc":0.72,"coin_height":1.1,"crop_height":0.52,"burst":1.4}
 }
