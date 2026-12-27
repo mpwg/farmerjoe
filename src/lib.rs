@@ -4,6 +4,7 @@ mod game;
 mod geo;
 mod hud;
 mod icons;
+mod market;
 mod models;
 #[cfg(target_os = "android")]
 mod platform;

@@ -92,7 +92,7 @@ impl Default for Farm {
             bread: 0,
             milk: 0,
             eggs: 0,
-            coins: 20,
+            coins: 0,
             rooms: 0,
             orders_done: 0,
             day: 1,
@@ -381,17 +381,17 @@ mod tests {
         assert!(farm.act(Order));
         assert_eq!(
             (farm.bread, farm.orders_done, farm.coins, farm.glasses),
-            (0, 1, 32, 3)
+            (0, 1, 12, 3)
         );
         assert!(!farm.order);
         assert!(farm.act(Order));
         assert!(!farm.act(Order));
-        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (1, 32, 3));
+        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (1, 12, 3));
 
         farm.glasses = 5;
         farm.bread = 1;
         assert!(farm.act(Order));
-        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (2, 50, 5));
+        assert_eq!((farm.orders_done, farm.coins, farm.glasses), (2, 30, 5));
     }
 
     #[test]
@@ -422,7 +422,7 @@ mod tests {
         };
         assert_eq!(farm.sale_value(), 22);
         assert!(farm.act(Sell));
-        assert_eq!(farm.coins, 42);
+        assert_eq!(farm.coins, 22);
         assert_eq!((farm.wheat, farm.flour, farm.bread), (2, 1, 1));
         assert!(!farm.act(Sell));
         assert!(farm.act(Order));
@@ -433,6 +433,7 @@ mod tests {
         let mut farm = Farm::default();
         assert!(!farm.act(Room));
         assert!(!farm.act(Hire(3)));
+        farm.coins = 20;
         assert!(farm.act(Action::Plot(2, Wheat)) && farm.act(Sell));
         assert!(farm.act(Room));
         assert_eq!(farm.coins, 2);
@@ -463,7 +464,7 @@ mod tests {
             ..Farm::default()
         };
         farm.tick(6.0);
-        assert_eq!((farm.bread, farm.coins, farm.orders_done), (1, 23, 0));
+        assert_eq!((farm.bread, farm.coins, farm.orders_done), (1, 3, 0));
         assert_eq!(farm.plots[0], Plot::Growing(Wheat, 0.0));
 
         let mut solo = Farm {
@@ -476,7 +477,7 @@ mod tests {
         solo.tick(6.0);
         assert_eq!(solo.plots[4], initial[4]);
         solo.tick(78.0);
-        assert_eq!((solo.bread, solo.coins, solo.eggs), (1, 23, 1));
+        assert_eq!((solo.bread, solo.coins, solo.eggs), (1, 3, 1));
         assert!(solo.act(Order));
     }
 

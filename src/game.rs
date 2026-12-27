@@ -1,3 +1,4 @@
+use crate::market::{Market, Station};
 use crate::{
     camera::Camera,
     farm::{Action, Farm},
@@ -16,21 +17,21 @@ pub fn river(z: f32) -> f32 {
     6.05 + 0.58 * (0.62 * z).sin()
 }
 pub const FLOWER: Vec2 = vec2(9.05, -1.25);
-pub const GARDEN: Vec2 = vec2(2.42, -0.45);
+pub const GARDEN: Vec2 = vec2(3.55, -0.15);
 pub const HOUSE: [Vec2; 5] = [
-    vec2(-2.78, -4.75),
-    vec2(-7.98, -4.25),
-    vec2(1.95, -4.65),
-    vec2(1.05, 6.12),
-    vec2(-11.45, 6.72),
+    vec2(2.20, -3.65),
+    vec2(-6.20, -5.30),
+    vec2(-11.1, -5.30),
+    vec2(-4.55, 6.78),
+    vec2(-11.90, 6.42),
 ];
-pub const COW: Vec2 = vec2(-6.87, 6.0);
-pub const HEN: Vec2 = vec2(-4.4, 6.55);
+pub const COW: Vec2 = vec2(-8.3, 5.6);
+pub const HEN: Vec2 = vec2(-1.85, -3.17);
 pub const FOX: Vec2 = vec2(9.5, 2.52);
-pub const ROCK: Vec2 = vec2(10.27, -1.85);
+pub const ROCK: Vec2 = vec2(10.98, -1.55);
 pub const RELIC: Vec2 = vec2(11.9, 5.5);
 pub fn field(i: usize) -> Vec2 {
-    vec2(-8.14 + 2.27 * (i % 3) as f32, -0.08 + 2.25 * (i / 3) as f32)
+    vec2(-12.10 + 2.3 * (i % 2) as f32, -1.32 + 2.18 * (i / 2) as f32)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -51,7 +52,7 @@ impl Spot {
             Self::House(i) => HOUSE[i],
             Self::Plot(i) => field(i),
             Self::Cow => COW,
-            Self::Hen => HEN,
+            Self::Hen => crate::market::TRAYS,
             Self::Fox => FOX,
             Self::Relic => RELIC,
         }
@@ -61,7 +62,7 @@ impl Spot {
             + match self {
                 Self::House(_) => vec2(0., 2.05),
                 Self::Cow => vec2(1.35, 0.),
-                Self::Hen => vec2(0.7, 0.),
+                Self::Hen => vec2(0., 0.92),
                 Self::Fox => vec2(-0.9, 0.),
                 Self::Plot(_) => vec2(0., 0.75),
                 _ => vec2(0., 0.84),
@@ -72,6 +73,8 @@ impl Spot {
 pub struct Game {
     version: u32,
     pub farm: Farm,
+    #[serde(default)]
+    pub market: Market,
     pub joe: [f32; 2],
     pub found: bool,
     pub planted: bool,
@@ -84,9 +87,10 @@ pub struct Game {
 impl Default for Game {
     fn default() -> Self {
         Self {
-            version: 1,
+            version: 2,
             farm: Farm::default(),
-            joe: [-0.4, 1.35],
+            market: Market::default(),
+            joe: [-0.67, 0.35],
             found: false,
             planted: false,
             growth: 0.,
@@ -100,10 +104,22 @@ impl Default for Game {
 impl Game {
     pub fn decode(data: &str) -> Result<Self> {
         ensure!(data.len() <= 1024 * 1024, "size");
-        let g: Self = serde_json::from_str(data)?;
+        let mut g: Self = serde_json::from_str(data)?;
+        // The new coop and the long counter occupy previously walkable land.
+        if g.version == 1 {
+            ensure!(
+                g.joe[0].abs() <= 13.8 && (-7.15..=9.0).contains(&g.joe[1]),
+                "position"
+            );
+            if !walkable(g.joe.into()) {
+                g.joe = Game::default().joe;
+            }
+            g.version = 2;
+        }
         ensure!(
-            g.version == 1
+            g.version == 2
                 && g.farm.valid()
+                && g.market.valid()
                 && walkable(g.joe.into())
                 && (!g.planted || g.found)
                 && (!g.butterfly || g.growth >= 1.)
@@ -141,7 +157,8 @@ impl Game {
         }
         let ok = self.farm.act(a);
         if ok && a == Action::Skip {
-            self.grow(600.)
+            self.grow(600.);
+            self.market.step(600., None, &mut self.farm);
         }
         ok
     }
@@ -162,13 +179,40 @@ impl Game {
         }
         true
     }
+    pub fn station_at(&self, cam: Camera, p: Vec2) -> Option<Station> {
+        let q = cam.ground(p);
+        if (q - crate::market::TRAYS)
+            .abs()
+            .cmple(vec2(1.24, 0.66))
+            .all()
+            || ((p - cam.project(crate::market::TRAYS, 0.78)) / (cam.scale() * vec2(1.23, 1.18)))
+                .length_squared()
+                < 1.
+        {
+            return Some(Station::Coop);
+        }
+        let table = cam.ground(p + vec2(0., crate::camera::RISE * 0.8 * cam.scale()));
+        if (-3.35..=3.22).contains(&table.x) && (table.y - 3.05).abs() < 0.83 {
+            return Some(if table.x < -1.78 {
+                Station::Till
+            } else {
+                Station::Counter
+            });
+        }
+        for (i, pad) in crate::market::PADS.iter().enumerate() {
+            if (*pad - q).abs().max_element() < 1.30 {
+                return Some(Station::Pad(i));
+            }
+        }
+        None
+    }
     pub fn pick(&self, cam: Camera, p: Vec2) -> Option<Spot> {
         let mut best = None;
         let mut near = f32::MIN;
         let mut zone = |s: Option<Spot>, pos: Vec2, y: f32, w: f32, h: f32| {
             let r = vec2(w, h) * cam.scale();
             if ((p - cam.project(pos, y)) / r.max(Vec2::splat(27.))).length_squared() <= 1. {
-                let d = pos.y * 0.7332 + y * 0.68;
+                let d = Camera::depth(pos, y);
                 if d >= near {
                     best = s;
                     near = d;
@@ -209,6 +253,11 @@ pub fn walkable(p: Vec2) -> bool {
         return false;
     }
     if p.y < -3.1 && (p.x - 6.15).abs() < 2.72 {
+        return false;
+    }
+    if (-2.96..0.13).contains(&p.x) && (-4.96..-1.10).contains(&p.y)
+        || (-3.40..3.34).contains(&p.x) && (2.48..3.67).contains(&p.y)
+    {
         return false;
     }
     if p.distance(ROCK) < 0.93 || p.distance(COW) < 0.86 {
@@ -467,6 +516,18 @@ mod tests {
         g.tick(13.);
         assert!(g.discover(Spot::Garden));
         assert_eq!(g.book(), 3);
+    }
+    #[test]
+    fn old_farm_keeps_progress_when_the_new_market_blocks_joe() {
+        let mut old = serde_json::to_value(Game::default()).unwrap();
+        old["version"] = 1.into();
+        old["joe"] = serde_json::json!([0.0, 3.0]);
+        old["farm"]["coins"] = 114.into();
+        old.as_object_mut().unwrap().remove("market");
+        let g = Game::decode(&old.to_string()).unwrap();
+        assert_eq!(g.farm.coins, 114);
+        assert!(walkable(g.joe.into()));
+        assert_eq!(g.market.trays, 24);
     }
     #[test]
     fn separate_backup() {
