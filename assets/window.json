@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "logical_size": [1280, 800],
+  "minimum_size": [800, 500],
+  "snapshot_size": [1920, 1200],
+  "fps": { "mac": 120, "fire": 30, "redmi": 45 }
+}

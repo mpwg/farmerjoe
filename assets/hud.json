@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "units": "logical_px",
+  "viewport": [500, 800],
+  "margin": 18,
+  "gap": 10,
+  "inset": 12,
+  "radius": 17,
+  "rim": 2,
+  "shadow": 4,
+  "small": 20,
+  "body": 24,
+  "title": 32,
+  "symbol": 40,
+  "play": {
+    "top": 62,
+    "wallet": 126,
+    "plot": 210,
+    "bar": 6,
+    "icon": 46,
+    "shortcut": [86, 80],
+    "hint": [392, 76],
+    "joystick": 200,
+    "zoom": 1.15,
+    "message_seconds": 3
+  },
+  "menu": {
+    "width": 462,
+    "padding": 18,
+    "header": 62,
+    "row": 70,
+    "badge": 118,
+    "plots_per_page": 4
+  }
+}

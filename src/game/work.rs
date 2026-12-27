@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 use glam::Vec2;
 
 use super::{Farm, Field, Game, LITRES, Load, Plot, WATER, Worker};

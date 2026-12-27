@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 use super::*;
 
 const FARM: &[u8] = include_bytes!("../../assets/farm.json");

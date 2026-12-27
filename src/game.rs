@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The farm simulation is independent of the window, renderer and wall clock.
 
 use anyhow::{Result, ensure};

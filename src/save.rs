@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! A save and its offline payment share one atomic commit.
+use std::{
+    fs::{self, File},
+    io::{ErrorKind, Write},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+
+use crate::game::{Farm, Game, MAX_OFFLINE};
+
+const VERSION: u32 = 1;
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Save {
+    version: u32,
+    saved_at_ms: u64,
+    pub game: Game,
+    pub zoom: f32,
+    pub control: u8,
+    #[serde(skip)]
+    path: PathBuf,
+}
+
+impl Save {
+    pub fn open(path: PathBuf, farm: &Farm) -> Result<Self> {
+        let mut save: Self = match fs::read(&path) {
+            Ok(data) => serde_json::from_slice(&data)
+                .with_context(|| format!("Spielstand {} lesen", path.display()))?,
+            Err(err) if err.kind() == ErrorKind::NotFound => {
+                return Ok(Self {
+                    version: VERSION,
+                    saved_at_ms: now_ms()?,
+                    game: Game::new(farm),
+                    zoom: 1.0,
+                    control: 0,
+                    path,
+                });
+            }
+            Err(err) => return Err(err).with_context(|| format!("{} öffnen", path.display())),
+        };
+        save.path = path;
+        save.check_settings()?;
+        save.game
+            .validate(farm)
+            .with_context(|| format!("Ungültiger Spielstand {}", save.path.display()))?;
+        Ok(save)
+    }
+
+    fn check_settings(&self) -> Result<()> {
+        ensure!(
+            self.version == VERSION,
+            "{}: Unbekannte Version {}",
+            self.path.display(),
+            self.version
+        );
+        ensure!(
+            self.zoom.is_finite() && self.zoom > 0.0 && self.control <= 2,
+            "{}: Ungültiger Zoom oder Steuerungsmodus",
+            self.path.display()
+        );
+        Ok(())
+    }
+
+    pub fn resume(&mut self, farm: &Farm) -> Result<(u64, u64)> {
+        self.checkpoint(now_ms()?, Some(farm))
+    }
+
+    pub fn store(&mut self) -> Result<()> {
+        self.checkpoint(now_ms()?, None)?;
+        Ok(())
+    }
+
+    fn checkpoint(&mut self, now: u64, resume: Option<&Farm>) -> Result<(u64, u64)> {
+        self.check_settings()?;
+        let mut next = self.clone();
+        let payment = if let Some(farm) = resume {
+            let elapsed = (now.saturating_sub(self.saved_at_ms) / 1000).min(MAX_OFFLINE);
+            (elapsed, next.game.offline(farm, elapsed))
+        } else {
+            (0, 0)
+        };
+        // Consume even the time above the cap. A clock rollback cannot reopen paid time.
+        next.saved_at_ms = now.max(self.saved_at_ms);
+        replace(&self.path, &serde_json::to_vec(&next)?)
+            .with_context(|| format!("Spielstand {} sichern", self.path.display()))?;
+        *self = next;
+        Ok(payment)
+    }
+}
+
+fn now_ms() -> Result<u64> {
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)?
+        .as_millis()
+        .try_into()?)
+}
+
+fn replace(path: &Path, data: &[u8]) -> Result<()> {
+    let dir = path
+        .parent()
+        .context("Spielstand benötigt einen Dateinamen")?;
+    fs::create_dir_all(dir)?;
+    // A file on the same filesystem can be renamed over the previous save atomically.
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let tmp = dir.join(format!(".farmerjoe-{}-{stamp}.tmp", std::process::id()));
+    let mut file = File::create_new(&tmp)?;
+    let result = (|| {
+        file.write_all(data)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    Ok(result?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    struct Directory(PathBuf);
+
+    impl Drop for Directory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn setup(name: &str) -> (Directory, Farm, Save) {
+        let path = std::env::temp_dir().join(format!("farmerjoe-{name}-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let dir = Directory(path);
+        let farm = Farm::parse(include_bytes!("../assets/farm.json")).unwrap();
+        let save = Save::open(dir.0.join("hof.json"), &farm).unwrap();
+        (dir, farm, save)
+    }
+
+    #[test]
+    fn opening_does_not_pay_and_immediate_restart_cannot_pay_again() {
+        let (_dir, farm, mut save) = setup("restart");
+        assert_eq!((save.zoom, save.control), (1.0, 0));
+        let p = save.game.current(&farm);
+        save.game.plots[p].stock = 1;
+        save.control = 2;
+        save.zoom = 1.5;
+        save.store().unwrap();
+        let mut loaded = Save::open(save.path.clone(), &farm).unwrap();
+        assert_eq!(loaded.game, save.game);
+        assert_eq!((loaded.zoom, loaded.control), (save.zoom, save.control));
+        let later = save.saved_at_ms + (MAX_OFFLINE + 60) * 1000;
+        assert_eq!(
+            loaded.checkpoint(later, Some(&farm)).unwrap(),
+            (MAX_OFFLINE, farm.plots[p].value)
+        );
+        let mut restart = Save::open(save.path, &farm).unwrap();
+        assert_eq!(restart.game, loaded.game);
+        assert_eq!(restart.checkpoint(later, Some(&farm)).unwrap(), (0, 0));
+        assert_eq!(restart.resume(&farm).unwrap(), (0, 0));
+        assert_eq!(restart.game, loaded.game);
+    }
+
+    #[test]
+    fn a_clock_rollback_survives_autosave_and_restart() {
+        let (_dir, farm, mut save) = setup("clock");
+        let later = save.saved_at_ms + 60_000;
+        save.checkpoint(later, None).unwrap();
+        assert_eq!(
+            save.checkpoint(later - 30_000, Some(&farm)).unwrap(),
+            (0, 0)
+        );
+        save.checkpoint(later - 20_000, None).unwrap();
+        let mut restart = Save::open(save.path, &farm).unwrap();
+        assert_eq!(restart.saved_at_ms, later);
+        assert_eq!(
+            restart.checkpoint(later + 3500, Some(&farm)).unwrap(),
+            (3, 0)
+        );
+    }
+
+    #[test]
+    fn damaged_or_unrecognized_files_remain_untouched() {
+        let (_dir, farm, save) = setup("invalid");
+        let mut broken = vec![b"{".to_vec()];
+        for (field, value) in [
+            ("version", json!(VERSION + 1)),
+            ("control", json!(3)),
+            ("zoom", json!(0)),
+        ] {
+            let mut record = serde_json::to_value(&save).unwrap();
+            record[field] = value;
+            broken.push(serde_json::to_vec(&record).unwrap());
+        }
+        let mut record = serde_json::to_value(&save).unwrap();
+        record["game"]["plots"] = json!([]);
+        broken.push(serde_json::to_vec(&record).unwrap());
+        for data in broken {
+            fs::write(&save.path, &data).unwrap();
+            assert!(Save::open(save.path.clone(), &farm).is_err());
+            assert_eq!(fs::read(&save.path).unwrap(), data);
+        }
+    }
+
+    #[test]
+    fn failed_commit_leaves_payment_pending_and_cleans_up_temporary_file() {
+        let (dir, farm, mut save) = setup("retry");
+        let p = save.game.current(&farm);
+        save.game.plots[p].stock = 1;
+        let before = save.clone();
+        let now = save.saved_at_ms + 5_000;
+        fs::create_dir(&save.path).unwrap();
+        assert!(save.checkpoint(now, Some(&farm)).is_err());
+        assert_eq!(save.saved_at_ms, before.saved_at_ms);
+        assert_eq!(save.game, before.game);
+        fs::remove_dir(&save.path).unwrap();
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
+        assert_eq!(
+            save.checkpoint(now, Some(&farm)).unwrap(),
+            (5, farm.plots[p].value)
+        );
+    }
+}
