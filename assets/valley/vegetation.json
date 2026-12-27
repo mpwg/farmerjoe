@@ -4,58 +4,120 @@
     "seed": 87,
     "forest": {
       "attempts": 165, "origin": [-21,-17], "extent": [43,33],
-      "clearing": [[-14.3,-8.66],[14.3,11.8]], "height": 1.98, "height_variation": 3.48
+      "clearing": [[-17.5,-8.66],[14.3,11.8]], "height": 1.98, "height_variation": 3.48
     },
     "trees": [
-      {"pos": [-12,-3], "height": 3.8, "variant": 1},
-      {"pos": [-13.65,-1.55], "height": 2.75, "variant": 2},
-      {"pos": [-3.85,-6.45], "height": 2.85, "variant": 3},
-      {"pos": [-0.5,-5.9], "height": 3.8, "variant": 4},
+      {"pos": [-9.1,-7.2], "height": 3.8, "variant": 1},
+      {"pos": [-14.45,-4.95], "height": 2.75, "variant": 2},
+      {"pos": [-15.56,-2.8], "height": 2.3, "variant": 6},
+      {"pos": [-15.75,0.42], "height": 2.05, "variant": 3},
+      {"pos": [-3.85,-6.45], "height": 3.15, "variant": 3},
+      {"pos": [-2.7,-8.25], "height": 4.2, "variant": 9},
+      {"pos": [-1.52,-7.46], "height": 2.2, "variant": 15},
+      {"pos": [-0.5,-5.9], "height": 3.8, "variant": 7},
+      {"pos": [1.32,-7.9], "height": 3.34, "variant": 6},
       {"pos": [9.82,-4.75], "height": 3.92, "variant": 5},
       {"pos": [11.9,-2.14], "height": 3.54, "variant": 6},
       {"pos": [12.95,1.5], "height": 2.9, "variant": 7},
-      {"pos": [10.5,7.88], "height": 2.6, "variant": 8},
+      {"pos": [12.5,8.0], "height": 2.6, "variant": 8},
       {"pos": [-2.41,9.91], "height": 2.48, "variant": 9},
-      {"pos": [-9.8,9.21], "height": 3.5, "variant": 10},
+      {"pos": [-8.85,10.48], "height": 2.23, "variant": 10},
+      {"pos": [3.1,10.34], "height": 2.95, "variant": 6},
       {"pos": [4.65,9.5], "height": 2.22, "variant": 11},
-      {"pos": [-14.65,3.7], "height": 3.5, "variant": 12}
+      {"pos": [9.58,8.48], "height": 2.3, "variant": 3},
+      {"pos": [-16.95,3.7], "height": 3.5, "variant": 12}
     ],
     "tree": {
       "shade": {"offset": [0.18,-0.18], "size": [1.12,0.74]},
-      "trunk": {"from": [0,0,0], "to": [-0.03,0.68,0], "radii": [0.083,0.041], "color": "#895335"},
+      "trunk": {"from": [0,0,0], "to": [-0.03,0.68,0], "radii": [0.069,0.034], "color": "#815039"},
       "fir": {
-        "every": 3, "base": 0.2, "base_step": 0.21, "top": 0.71, "top_step": 0.19,
-        "radius": 0.315, "taper": 0.058, "tip_radius": 0.025,
-        "colors": ["#1d7355","#348957","#68a74b"]
+        "every": 3, "tips": 8, "inset": 0.69, "lift": 0.049, "turn": 1.89,
+        "tiers": [
+          {"base": 0.16, "top": 0.69, "radius": 0.35, "colors": ["#176955","#236453","#2f7353"]},
+          {"base": 0.34, "top": 0.81, "radius": 0.302, "colors": ["#23835d","#327d69","#428d50"]},
+          {"base": 0.5, "top": 0.93, "radius": 0.237, "colors": ["#50a457","#4da169","#5ca649"]},
+          {"base": 0.67, "top": 1.077, "radius": 0.179, "colors": ["#83bd51","#69b96c","#96c53e"]}
+        ]
       },
-      "leaves": ["#679f3b","#459560","#86b537","#4c9745","#317c50"],
+      "leaves": [
+        ["#447339","#7eaf3b","#a9cd42"], ["#217754","#469d55","#89c445"],
+        ["#39843e","#70b435","#acd53c"], ["#2f7754","#61a744","#8bc949"],
+        ["#235f50","#398954","#67ae53"]
+      ],
       "crown": [
-        {"offset": [-0.15,0.565,0], "diameter": 0.475},
-        {"offset": [0.14,0.59,0], "diameter": 0.53},
-        {"offset": [0,0.78,0], "diameter": 0.51}
+        {"offset": [0.036,0.51,0.016], "size": [0.71,0.4,0.66], "tone": 0},
+        {"offset": [-0.11,0.63,-0.05], "size": [0.56,0.45,0.55], "tone": 1},
+        {"offset": [0.073,0.796,0.014], "size": [0.53,0.44,0.51], "tone": 2}
+      ],
+      "outer_crown": [
+        {"offset": [0.205,0.61,0.122], "size": [0.424,0.318,0.43], "tone": 1},
+        {"offset": [-0.126,0.59,0.184], "size": [0.41,0.295,0.336], "tone": 1},
+        {"offset": [-0.196,0.754,0.038], "size": [0.334,0.274,0.29], "tone": 2}
       ],
       "fruit": {
-        "leaf_index": 2, "count": 4, "angle_step": 2.7, "spread": 0.22, "bottom": 0.48,
-        "step": 0.09, "front": 0.22, "diameter": 0.2, "color": "#f4582e"
+        "leaf_index": 2, "diameter": 0.225, "color": "#f65832",
+        "offsets": [[-0.24,0.769,0.18],[0.022,0.851,0.251],[0.14,0.605,0.334],
+                    [-0.2,0.65,0.324],[-0.075,0.545,0.344]]
       }
     },
     "meadow": {
       "scatter": {
-        "attempts": 550, "origin": [-15.5,-9], "extent": [31,19],
-        "clearing": [[-13.5,-5],[4.45,5.5]], "height": 0.18, "height_variation": 0.24
+        "attempts": 650, "origin": [-15.5,-9], "extent": [31,19],
+        "clearing": [[-13.5,-5],[4.45,5.5]], "height": 0.085, "height_variation": 0.144
       },
       "river_clearance": 1.77, "waterfall_clearance": [[3.1,-9],[8.9,-3.2]],
-      "tuft_every": 4, "tuft_height": 0.12,
-      "tufts": [
-        {"offset": [-0.18,0.06], "flowers": true},
-        {"offset": [0,0], "flowers": false},
-        {"offset": [0.18,-0.06], "flowers": true}
+      "blades": [
+        {"points": [[-0.44,0,0],[-0.05,0,0.28],[-0.9,0.66,-0.22]], "color": "#5caa2e"},
+        {"points": [[-0.18,0,-0.17],[0.2,0,0.18],[0.03,1,-0.22]], "color": "#85bf30"},
+        {"points": [[0.04,0,0],[0.42,0,0.24],[0.85,0.57,0.41]], "color": "#bcda43"}
       ],
-      "tuft_size": [0.6,1,0.52], "tuft_color": "#569b38",
-      "bloom_skip": 3, "bloom_height": 0.77, "bloom_diameter": 0.135, "bloom_interval": 8,
-      "blooms": ["#ffeee0","#ffdb2d","#ff7655","#ff9aba"],
-      "patch_height": 0.002, "patch_size": [0.28,0.007,0.18], "patch_variation": [0.3,0.17],
-      "grasses": ["#79af3d","#9ac74c"]
+      "shrubs": [
+        {"pos": [-12.47,-3.89], "height": 0.53, "variant": 2},
+        {"pos": [-13.03,-3.86], "height": 0.39, "variant": 0},
+        {"pos": [-9.39,-3.8], "height": 0.42, "variant": 1},
+        {"pos": [-13.65,1.04], "height": 0.36, "variant": 0},
+        {"pos": [-13.92,1.32], "height": 0.45, "variant": 1},
+        {"pos": [-6.91,-3.8], "height": 0.52, "variant": 0},
+        {"pos": [-7.43,-3.8], "height": 0.34, "variant": 1},
+        {"pos": [-4.54,-3.61], "height": 0.58, "variant": 1},
+        {"pos": [-4.21,-3.97], "height": 0.46, "variant": 0},
+        {"pos": [-3.25,-2.14], "height": 0.32, "variant": 0},
+        {"pos": [-3.32,-2.54], "height": 0.43, "variant": 2},
+        {"pos": [-2.47,-5.23], "height": 0.57, "variant": 1},
+        {"pos": [-2.97,-5.42], "height": 0.34, "variant": 0},
+        {"pos": [-3.98,-6.03], "height": 0.57, "variant": 2},
+        {"pos": [2.83,-1.89], "height": 0.36, "variant": 0},
+        {"pos": [0.66,-1.87], "height": 0.47, "variant": 2},
+        {"pos": [3.98,0.81], "height": 0.37, "variant": 0},
+        {"pos": [4.4,0.66], "height": 0.49, "variant": 1},
+        {"pos": [4.80,2.77], "height": 0.58, "variant": 0},
+        {"pos": [4.81,3.33], "height": 0.38, "variant": 1},
+        {"pos": [4.58,3.8], "height": 0.32, "variant": 1},
+        {"pos": [8.25,0.39], "height": 0.47, "variant": 1},
+        {"pos": [8.14,-0.35], "height": 0.38, "variant": 0},
+        {"pos": [8.37,2.97], "height": 0.46, "variant": 2},
+        {"pos": [10.1,-1.25], "height": 0.58, "variant": 1},
+        {"pos": [10.55,-0.93], "height": 0.39, "variant": 0},
+        {"pos": [9.69,4.23], "height": 0.54, "variant": 0},
+        {"pos": [12.73,4.33], "height": 0.56, "variant": 2},
+        {"pos": [-1.16,5.93], "height": 0.45, "variant": 0},
+        {"pos": [-0.72,6.12], "height": 0.33, "variant": 1},
+        {"pos": [-3.66,9], "height": 0.48, "variant": 2},
+        {"pos": [-5.62,8.85], "height": 0.63, "variant": 1},
+        {"pos": [3.74,5.96], "height": 0.68, "variant": 2},
+        {"pos": [3.34,6.34], "height": 0.48, "variant": 0},
+        {"pos": [1.5,8.22], "height": 0.65, "variant": 0},
+        {"pos": [0.95,8.07], "height": 0.42, "variant": 1}
+      ],
+      "leaves": [
+        {"offset": [0,0.44,0], "size": [1.17,0.95,1.08], "color": "#519c3e"},
+        {"offset": [-0.44,0.32,0.1], "size": [0.8,0.71,0.87], "color": "#6eb432"},
+        {"offset": [0.48,0.3,0.04], "size": [0.92,0.695,0.84], "color": "#91bf2f"},
+        {"offset": [0.14,0.23,0.39], "size": [0.78,0.61,0.74], "color": "#458e33"}
+      ],
+      "blossoms": [[-0.47,0.68,0.19],[0,0.924,0.08],[0.51,0.66,0.11],[0.11,0.55,0.46]],
+      "blooms": ["#fffaf1","#ffcf34","#ff7b78"], "petals": 6, "radius": 0.18,
+      "center": {"offset": [0,0.02,0],"size": [0.156,0.115,0.156],"color": "#ff9d1c"}
     },
     "flower": {
       "sway": 0.046, "sway_rate": 2.5, "sway_phase_per_m": 1,

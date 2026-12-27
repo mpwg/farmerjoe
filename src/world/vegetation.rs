@@ -53,8 +53,9 @@ struct Tree {
     shade: Shadow,
     trunk: Tube,
     fir: Fir,
-    leaves: Vec<Color>,
+    leaves: Vec<[Color; 3]>,
     crown: Vec<Foliage>,
+    outer_crown: Vec<Foliage>,
     fruit: Fruit,
 }
 
@@ -62,42 +63,44 @@ struct Tree {
 #[serde(deny_unknown_fields)]
 struct Fir {
     every: usize,
+    tips: u8,
+    inset: f32,
+    lift: f32,
+    turn: f32,
+    tiers: Vec<Tier>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tier {
     base: f32,
-    base_step: f32,
     top: f32,
-    top_step: f32,
     radius: f32,
-    taper: f32,
-    tip_radius: f32,
-    colors: Vec<Color>,
+    colors: [Color; 3],
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Foliage {
     offset: Vec3,
-    diameter: f32,
+    size: Vec3,
+    tone: usize,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fruit {
     leaf_index: usize,
-    count: u8,
-    angle_step: f32,
-    spread: f32,
-    bottom: f32,
-    step: f32,
-    front: f32,
+    offsets: Vec<Vec3>,
     diameter: f32,
     color: Color,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Tuft {
-    offset: Vec2,
-    flowers: bool,
+struct Blade {
+    points: [Vec3; 3],
+    color: Color,
 }
 
 #[derive(Deserialize)]
@@ -106,20 +109,14 @@ struct Meadow {
     scatter: Scatter,
     river_clearance: f32,
     waterfall_clearance: Bounds,
-    tuft_every: usize,
-    tufts: Vec<Tuft>,
-    tuft_height: f32,
-    tuft_size: Vec3,
-    tuft_color: Color,
-    bloom_skip: usize,
-    bloom_height: f32,
-    bloom_diameter: f32,
-    bloom_interval: usize,
+    blades: Vec<Blade>,
+    shrubs: Vec<Planting>,
+    leaves: Vec<Shape>,
+    blossoms: Vec<Vec3>,
     blooms: Vec<Color>,
-    patch_height: f32,
-    patch_size: Vec3,
-    patch_variation: Vec2,
-    grasses: Vec<Color>,
+    petals: u8,
+    radius: f32,
+    center: Shape,
 }
 
 #[derive(Deserialize)]
@@ -150,19 +147,27 @@ impl Vegetation {
         );
         let fir = &tree.fir;
         ensure!(
-            fir.every > 0 && !fir.colors.is_empty() && fir.tip_radius >= 0.,
+            fir.every > 0
+                && !fir.tiers.is_empty()
+                && fir.tips >= 3
+                && fir.inset > 0.
+                && fir.inset < 1.
+                && fir.lift >= 0.,
             "tree.fir"
         );
-        for j in 0..fir.colors.len() {
-            let f = j as f32;
+        for (j, tier) in fir.tiers.iter().enumerate() {
             ensure!(
-                fir.radius - fir.taper * f > 0.
-                    && fir.top + fir.top_step * f > fir.base + fir.base_step * f,
-                "tree.fir[{j}]"
+                tier.radius > 0. && tier.top > tier.base + fir.lift,
+                "tree.fir.tiers[{j}]"
             );
         }
         ensure!(
-            !tree.crown.is_empty() && tree.crown.iter().all(|c| c.diameter > 0.),
+            !tree.crown.is_empty()
+                && tree
+                    .crown
+                    .iter()
+                    .chain(&tree.outer_crown)
+                    .all(|c| c.size.min_element() > 0. && c.tone < 3),
             "tree.crown"
         );
         ensure!(
@@ -177,22 +182,27 @@ impl Vegetation {
             "meadow.scatter"
         );
         ensure!(
-            m.tuft_every > 0 && !m.tufts.is_empty() && m.tuft_size.min_element() > 0.,
-            "meadow.tuft"
+            !m.blades.is_empty()
+                && m.blades.iter().all(|blade| {
+                    let [a, b, c] = blade.points;
+                    (b - a).cross(c - a).length_squared() > 0.
+                }),
+            "meadow.blades"
         );
         ensure!(
-            m.bloom_skip > 0
-                && m.bloom_interval > 0
-                && m.bloom_diameter > 0.
-                && !m.blooms.is_empty(),
+            !m.blooms.is_empty() && m.petals >= 3 && m.radius > 0. && m.center.valid(),
             "meadow.blooms"
         );
         ensure!(
-            m.patch_size.min_element() > 0.
-                && m.patch_variation.min_element() >= 0.
-                && !m.grasses.is_empty(),
-            "meadow.patch"
+            !m.leaves.is_empty() && m.leaves.iter().all(Shape::valid),
+            "meadow.leaves"
         );
+        for (i, p) in m.shrubs.iter().enumerate() {
+            ensure!(
+                p.height > 0. && p.variant < m.blooms.len(),
+                "meadow.shrubs[{i}]"
+            );
+        }
         let flower = &self.flower;
         ensure!(
             flower.stem.valid()
@@ -209,11 +219,25 @@ impl Vegetation {
         let mut r = Random(self.seed);
         for i in 0..self.forest.attempts {
             if let Some(p) = self.forest.sample(&mut r) {
-                self.tree.draw(s, p, self.forest.height(&mut r), i.into());
+                let height = self.forest.height(&mut r);
+                if p.y > scene().river.pool[3]
+                    && (p.x - river(p.y)).abs() < self.meadow.river_clearance
+                {
+                    continue;
+                }
+                self.tree.draw(
+                    s,
+                    &Planting {
+                        pos: p,
+                        height,
+                        variant: i.into(),
+                    },
+                    false,
+                );
             }
         }
         for tree in &self.trees {
-            self.tree.draw(s, tree.pos, tree.height, tree.variant);
+            self.tree.draw(s, tree, true);
         }
         self.meadow.draw(s, &mut r);
         r
@@ -221,7 +245,12 @@ impl Vegetation {
 }
 
 impl Tree {
-    fn draw(&self, s: &mut Scene, p: Vec2, h: f32, i: usize) {
+    fn draw(&self, s: &mut Scene, tree: &Planting, detailed: bool) {
+        let Planting {
+            pos: p,
+            height: h,
+            variant: i,
+        } = *tree;
         let (x, z) = (p.x, p.y);
         let shade = &self.shade;
         s.shade(
@@ -243,36 +272,23 @@ impl Tree {
         );
         let fir = &self.fir;
         if i.is_multiple_of(fir.every) {
-            for (j, color) in fir.colors.iter().enumerate() {
-                let f = j as f32;
-                s.tube(
-                    [x, h * (fir.base + fir.base_step * f), z],
-                    [x, h * (fir.top + fir.top_step * f), z],
-                    h * (fir.radius - fir.taper * f),
-                    fir.tip_radius,
-                    color.0,
-                );
-            }
+            fir.draw(s, tree, detailed);
             return;
         }
         let index = i % self.leaves.len();
-        for c in &self.crown {
+        let detail = if detailed { &self.outer_crown[..] } else { &[] };
+        for c in self.crown.iter().chain(detail) {
             s.ball(
                 (origin + c.offset * h).into(),
-                [c.diameter * h; 3],
-                self.leaves[index].0,
+                (c.size * h).into(),
+                self.leaves[index][c.tone].0,
             );
         }
         let fruit = &self.fruit;
-        if index == fruit.leaf_index {
-            for j in 0..fruit.count {
-                let n = f32::from(j);
+        if detailed && index == fruit.leaf_index {
+            for offset in &fruit.offsets {
                 s.ball(
-                    [
-                        x + (n * fruit.angle_step).sin() * h * fruit.spread,
-                        h * (fruit.bottom + n * fruit.step),
-                        z + h * fruit.front,
-                    ],
+                    (origin + offset * h).into(),
                     [fruit.diameter; 3],
                     fruit.color.0,
                 );
@@ -281,45 +297,99 @@ impl Tree {
     }
 }
 
+impl Fir {
+    // Alternate long, drooping tips with short, raised notches. Each tier
+    // shares a peak, so two triangles per tip are enough for its silhouette.
+    fn draw(&self, s: &mut Scene, tree: &Planting, detailed: bool) {
+        let origin = on_ground(tree.pos);
+        let variation = tree.variant / self.every;
+        let step = Vec2::from_angle(TAU / (2. * f32::from(self.tips)));
+        for (j, tier) in self.tiers.iter().enumerate() {
+            let peak = origin + Vec3::Y * tier.top * tree.height;
+            let base = origin + Vec3::Y * tier.base * tree.height;
+            let color = tier.colors[variation % tier.colors.len()];
+            // The distant forest keeps its palette but uses a single cone per tier.
+            if !detailed {
+                s.tube(
+                    base.into(),
+                    peak.into(),
+                    tier.radius * tree.height,
+                    0.,
+                    color.0,
+                );
+                continue;
+            }
+            let mut arm = Vec2::from_angle((variation as f32 + j as f32) * self.turn)
+                * (tier.radius * tree.height);
+            let mut tip = base + on_ground(arm);
+            for _ in 0..self.tips {
+                arm = step.rotate(arm);
+                let notch = base + on_ground(arm) * self.inset + Vec3::Y * self.lift * tree.height;
+                s.triangle(peak.into(), tip.into(), notch.into(), color.0);
+                arm = step.rotate(arm);
+                tip = base + on_ground(arm);
+                s.triangle(peak.into(), notch.into(), tip.into(), color.0);
+            }
+        }
+    }
+}
+
 impl Meadow {
+    fn on_road(p: Vec2) -> bool {
+        let view = crate::level::view();
+        view.roads
+            .iter()
+            .zip(view.radii)
+            .any(|(&[a, b, x, z], radius)| {
+                let start = Vec2::new(a, b);
+                let delta = Vec2::new(x, z) - start;
+                let t = (p - start).dot(delta) / delta.length_squared().max(f32::EPSILON);
+                p.distance_squared(start + delta * t.clamp(0., 1.)) <= radius * radius
+            })
+    }
+
     fn draw(&self, s: &mut Scene, r: &mut Random) {
-        for i in 0..usize::from(self.scatter.attempts) {
+        for _ in 0..self.scatter.attempts {
             let Some(p) = self.scatter.sample(r) else {
                 continue;
             };
             if (p.x - river(p.y)).abs() < self.river_clearance
                 || self.waterfall_clearance.contains(p)
+                || Self::on_road(p)
             {
                 continue;
             }
-            if i.is_multiple_of(self.tuft_every) {
-                let h = self.scatter.height(r);
-                for tuft in &self.tufts {
-                    let b = p + tuft.offset;
-                    s.ball(
-                        [b.x, self.tuft_height, b.y],
-                        (self.tuft_size * h).into(),
-                        self.tuft_color.0,
-                    );
-                    if tuft.flowers && !i.is_multiple_of(self.bloom_skip) {
-                        let color = self.blooms[i / self.bloom_interval % self.blooms.len()];
-                        s.ball(
-                            [b.x, h * self.bloom_height, b.y],
-                            [self.bloom_diameter; 3],
-                            color.0,
-                        );
-                    }
-                }
-            } else {
-                let size = self.patch_size;
+            let h = self.scatter.height(r);
+            for blade in &self.blades {
+                let [a, b, c] = blade.points.map(|v| (on_ground(p) + v * h).into());
+                s.triangle(a, b, c, blade.color.0);
+            }
+        }
+        let turn = Vec2::from_angle(TAU / f32::from(self.petals));
+        for shrub in &self.shrubs {
+            let origin = on_ground(shrub.pos);
+            let h = shrub.height;
+            let color = self.blooms[shrub.variant];
+            for leaf in &self.leaves {
                 s.ball(
-                    [p.x, self.patch_height, p.y],
-                    [
-                        size.x + r.unit() * self.patch_variation.x,
-                        size.y,
-                        size.z + r.unit() * self.patch_variation.y,
-                    ],
-                    self.grasses[i % self.grasses.len()].0,
+                    (origin + leaf.offset * h).into(),
+                    (leaf.size * h).into(),
+                    leaf.color.0,
+                );
+            }
+            for blossom in &self.blossoms {
+                let at = origin + blossom * h;
+                let mut direction = Vec2::X * self.radius * h;
+                for _ in 0..self.petals {
+                    let tip = at + on_ground(direction);
+                    let side = on_ground(direction.perp()) * 0.5;
+                    s.triangle(at.into(), (tip - side).into(), (tip + side).into(), color.0);
+                    direction = turn.rotate(direction);
+                }
+                s.ball(
+                    (at + self.center.offset * h).into(),
+                    (self.center.size * h).into(),
+                    self.center.color.0,
                 );
             }
         }
@@ -372,5 +442,29 @@ fn tree_instances_follow_the_loaded_plantings() -> Result<()> {
     vegetation.trees.push(removed);
     vegetation.tree.leaves.clear();
     assert!(vegetation.validate().is_err());
+    Ok(())
+}
+
+#[test]
+fn malformed_foliage_is_rejected_before_rendering() -> Result<()> {
+    let mut vegetation = load("valley/vegetation.json", Vegetation::validate)?;
+    let m = &mut vegetation.meadow;
+    m.shrubs[0].variant = m.blooms.len();
+    assert!(
+        vegetation
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("meadow.shrubs[0]")
+    );
+    vegetation.meadow.shrubs[0].variant = 0;
+    vegetation.tree.crown[0].tone = vegetation.tree.leaves[0].len();
+    assert!(
+        vegetation
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("tree.crown")
+    );
     Ok(())
 }
