@@ -1,86 +1,88 @@
-# Farmer Joe’s
+# Farmer Joe
 
-Ein kleiner Hof mit einem Markt und einem Weg über die Brücke zum Wasserfall. Der Prototyp läuft lokal. Es gibt keine Werbung, Käufe, Energieleiste oder Erschöpfung.
+Du bewirtschaftest einen kleinen Hof aus der Vogelperspektive. Joe bleibt in der Bildmitte. Sein Weg und seine Ladung bestimmen, welche Arbeiten er erledigt. Los geht es mit Weizen. Über **Land** kaufst du die benachbarten Grundstücke für Mais und Karotten.
 
-## Erste Runde
+## Der erste Verkauf
 
-1. Tippe auf die Eierkisten. Joe lädt so viele Kisten, wie die wartenden Kunden brauchen. Am Anfang sind es sechs.
-2. Tippe auf den langen Tresen, um alle passenden Bestellungen zu bedienen. Für eine einzelne Bestellung tippst du auf den Kunden oder sein Warensymbol. Fehlt die Ware ganz, führt Joe dich zur passenden Station, sofern sie verfügbar ist.
-3. Warte, bis Joe leere Hände hat. Tippe auf die Münzen am linken Ende der Theke. Sechs Eierkisten bringen 24 Münzen.
-4. Schicke Joe auf das Tomatenbild und bleib kurz stehen. Das erste Feld kostet 24 Münzen. Joe bezahlt erst, wenn das Geld reicht. Anzahlungen aus älteren Spielständen werden angerechnet.
-5. Über die Brücke kommst du zur Sternblume. Pflanze ihren Samen in das runde Beet auf dem Hof. Wenn der Schmetterling kommt, tippe ihn für das Entdeckerbuch an.
+Zieh einen Weg über die drei goldenen Weizenfelder und lass los. Joe läuft die Reihe ab. Klick danach auf den rot-weiß gestreiften Stand. Die beiden ersten Kunden kaufen zusammen drei Bündel für 15 Münzen.
 
-Der gelbe Pfeil zeigt den nächsten Schritt am Markt. Über das Buch links oben erreichst du die fünf Entdeckungen. Die Lupe schickt Joe zum nächsten offenen Ziel. Ist das Buch vollständig, löst der grüne Haken das Hoffest aus und bringt einmalig zwölf Münzen.
-
-Die Karte rechts unten zeigt Joes Standort im Tal und die Ausflugsziele. Auf der Karte führt ein offener Fund Joe hin. Ein abgehakter Fund verschiebt die Kamera dorthin. Markt und Lager erreichst du ebenfalls direkt am Bildschirmrand. Im Rucksack findest du außerdem Mitarbeiter, Brotaufträge, Sanduhren, Ton und Hofauswahl. Die deutsche Sprachausgabe verwendet die Systemstimmen des Geräts.
-
-| Aktion | Tablet | Mac |
-| --- | --- | --- |
-| Zum Ziel laufen | Antippen | Klicken |
-| Direkt steuern | Mit einem Finger ziehen | Mit gedrückter linker Maustaste ziehen, WASD oder Pfeiltasten |
-| Ausschnitt verschieben | Mit zwei Fingern ziehen | Mit gedrückter rechter Maustaste ziehen |
-| Zoom | Zwei Finger auseinander- oder zusammenziehen | Trackpad, Mausrad oder Plus und Minus |
-| Vollbild | Automatisch | F11 |
-
-Ein Tag dauert 20 aktive Minuten. Eine Sanduhr überspringt zehn Minuten. Es gibt Platz für fünf Sanduhren. Ein neuer Kalendertag bringt zwei und ein neuer Spieltag eine. Ein Brotauftrag bringt eine weitere Sanduhr, wenn Joe ihn persönlich annimmt oder abliefert. Bei vollem Vorrat bekommt er stattdessen sechs zusätzliche Münzen. Vollautomatische Bestellungen bringen Münzen.
-
-## Bauen und starten
-
-Das Projekt verwendet Rust, winit, wgpu und eigene WGSL-Shader. Rustup liest die Werkzeugversion und die Android-Zielplattform aus `rust-toolchain.toml`. Für den Mac werden die Apple-Entwicklerwerkzeuge benötigt. Die [Android-Anleitung](android/README.md) beschreibt SDK, NDK, JDK und USB-Transfer.
-
-```sh
-cargo xtask all
-open "dist/Farmer Joe’s.app"
-```
-
-Für ein einzelnes Paket genügen `cargo xtask macos` oder `cargo xtask android`. Die Mac-App ist lokal signiert und verwendet Metal. Das gemeinsame ARM64-Paket `dist/FarmerJoes.apk` verwendet Vulkan und startet über die NativeActivity von Android. Die App enthält keinen eigenen Java- oder Kotlin-Code. Rust ruft Android-Systemdienste über JNI auf. Das JDK wird für die Android-Signaturwerkzeuge gebraucht.
-
-## Spielstände
-
-Der Mac speichert in `~/Library/Application Support/FarmerJoes`. Der Elternbereich ist über das Schloss in der Hofauswahl erreichbar. Eine Rechenaufgabe schützt vor versehentlicher Bedienung. Sie prüft keine Identität.
-
-Der Export schreibt `~/Downloads/FarmerJoes/Export.json`. Zum Import liest die App dort `Import.json`. Nach der Vorschau kann man einen neuen Hof anlegen oder den aktuellen ersetzen. Beim Ersetzen bleibt der vorige Stand als separate Sicherung erhalten. Auf dem Tablet liegt der Austauschordner im externen App-Verzeichnis.
-
-## Inhalte ändern
-
-| Datei oder Verzeichnis | Inhalt |
+| Ziel | Was Joe macht |
 | --- | --- |
-| `assets/valley.json` | Startpunkt, Gebäude, Stationen, Wege, Kollision, Kamera und Licht |
-| `assets/models/` | Modellkatalog, Körperteile, Materialien, Gelenke und Bewegungen |
-| `assets/valley/` | Vegetation, Brücke, Wasserfall, Felder, Mitarbeiter und Fundstücke |
-| `assets/market/` | Waren, Tresen, Gehege und Animationen beim Tragen und Verkaufen |
-| `assets/ui/` | Bildzeichen, Zahlen, Menüs und zugehörige Trefferflächen |
-| `assets/targeting.json` | Antippbare Bereiche der Marktstände, Kunden und Gebäude sowie Toleranz beim Tippen |
-| `assets/controls.json` und `assets/sale.json` | Eingabeproben und wiederholbarer Verkaufsablauf |
+| Freies Feld | Mit leeren Händen pflügen |
+| Lager mit rotem Dach | Saatgut für gepflügte Felder holen |
+| Gepflügtes Feld | Eine Portion Saatgut ausbringen |
+| Brunnen | Für besäte Felder bis zu 10 Liter Wasser holen |
+| Besätes Feld | Bis zu 4 Liter gießen. Bereits vorhandenes Wasser zählt mit |
+| Erntereife Pflanzen | Bündel bis zur Traggrenze aufnehmen |
+| Stand der passenden Sorte | Ernte ablegen. Kunden kaufen automatisch |
 
-Positionen auf dem Boden stehen als `[x,z]` in Metern, Höhen entlang der Y-Achse. Beide Pakete verwenden dieselben Dateien. Auf dem Mac kann man eine Kopie ohne neuen Build ausprobieren. Dadurch bleibt die Signatur der App gültig.
+Ein Gang mit 10 Litern reicht für zwei ganze Felder und die Hälfte des dritten. Beim nächsten Gang nimmt das dritte Feld nur noch zwei Liter auf. Sind alle passenden Arbeiten erledigt, legt Joe restliches Wasser oder Saatgut automatisch ab. Du kannst direkt wieder ernten.
+
+An jedem Stand warten bis zu fünf Kunden. Die Sprechblasen zeigen, was noch fehlt. Die Kunden nehmen auch Teillieferungen an. Ware ohne Käufer bleibt am Stand. Erst verkaufte Einheiten bringen Geld und schalten Berufe auf diesem Grundstück frei.
+
+## Steuerung
+
+| Eingabe | Aktion |
+| --- | --- |
+| WASD oder Pfeiltasten | Joe auf dem Mac direkt bewegen |
+| Mausklick oder antippen | Ein Ziel wählen |
+| Gedrückt ziehen und loslassen | Einen Weg zeichnen |
+| Mausrad, Trackpad, zwei Finger oder Plus und Minus | Zoomen |
+| Zahnrad, Esc oder Android-Zurück | Pause und Menü |
+| F11 auf dem Mac | Zwischen Fenster und Vollbild wechseln |
+
+Unter **Zahnrad → Steuerung** stehen Weg zeichnen, Ziel antippen und Joystick zur Auswahl. Beim Joystick lenkst du mit dem linken Daumen. Beim Loslassen bleibt Joe stehen. Die Anleitung öffnest du über die Anzeige deiner Ladung.
+
+## Ausbau
+
+| Grundstück | Kaufpreis | Münzen pro Stück | Reifezeit ab 4 Litern | Verkäufe für die vier Berufe |
+| --- | ---: | ---: | ---: | --- |
+| Weizen | Start | 5 | 16 s | 10 / 25 / 50 / 100 |
+| Mais | 120 | 8 | 18 s | 20 / 40 / 70 / 125 |
+| Karotten | 240 | 12 | 12 s | 30 / 55 / 85 / 150 |
+
+Unter **Personal** stellst du Pflüger, Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Über **Tragkraft** erhöhst du das Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Wasser bleibt bei zehn Litern.
+
+Die App speichert alle fünf Spielsekunden, nach Käufen, beim Wechsel in den Hintergrund und beim Beenden. Sie rechnet beim Fortsetzen höchstens zwei Stunden mit den tatsächlich eingestellten Mitarbeitern ab. Im Pausenmenü steht die Simulation still. Ein Neustart über **Neues Spiel** erfordert eine Bestätigung.
+
+Der neue Spielstand liegt auf dem Mac in `~/Library/Application Support/Farmer Joe/hof-v1.json` und auf Android im internen App-Verzeichnis. Für isolierte Tests auf dem Mac setzt `FARMERJOE_SAVE` einen eigenen Dateipfad. Die App übernimmt keine Spielstände aus dem früheren Prototyp.
+
+## Entwickeln und prüfen
+
+Rustup verwendet die Version aus [rust-toolchain.toml](rust-toolchain.toml). Für die Mac-App werden Apple Silicon und die Xcode-Kommandozeilenwerkzeuge benötigt. Für das APK gelten zusätzlich die [Android-Voraussetzungen](android/README.md).
 
 ```sh
-work=$(mktemp -d)
-cp -R assets "$work/assets"
-# In der kopierten valley.json den Wert von spawn durch den von waterfall_arrival ersetzen.
-JOE_ASSETS="$work/assets" JOE_SAVE="$work/hof" "dist/Farmer Joe’s.app/Contents/MacOS/farmerjoe"
-```
-
-Die Kamera folgt dem neuen Startpunkt. Auf einem neuen Hof am Wasserfall wird der Besuch im Spielstand vermerkt. Bei einem vorhandenen Hof gilt seine gespeicherte Position.
-
-## Nachprüfen
-
-Die [Analyse des lokal bereitgestellten Klondike-Pakets](docs/klondike.md) dokumentiert die Anhaltspunkte für Kamerawinkel, Zielhilfe und Kartenaufbau. Mit `python3 docs/inspect_klondike.py` lassen sich die Daten am Original im Ordner `inspiration` prüfen. Beide Spielpakete funktionieren unabhängig davon.
-
-```sh
+cargo test --locked --lib game::
+cargo test --locked --workspace
 cargo fmt --all -- --check
-cargo test --release --workspace --locked
-cargo clippy --release --workspace --all-targets --locked -- -D warnings
-cargo clippy --release --target aarch64-linux-android --lib --locked -- -D warnings
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo clippy --locked --lib --target aarch64-linux-android -- -D warnings
+cargo xtask all
 ```
 
-Für die reproduzierbare Spielprobe muss `JOE_SAVE` auf einen leeren Testordner zeigen. Das Spiel führt die in `sale.json` hinterlegten Klicks aus, speichert das Schlussbild und beendet sich.
+Der erste Befehl prüft die Spielregeln ohne Fenster oder Grafikgerät. Die übrigen Unit-Tests prüfen unter anderem Zeitschritte, Speicherfehler, Eingaben, Kameratransformation, Menüaktionen und Paketprüfungen. Auch die Eingabetests laufen fensterlos mit isolierten Spielständen. Die Messpunkte in [tests/fixtures/mac.json](tests/fixtures/mac.json) beziehen sich auf die Spielfläche ohne Titelleiste.
 
-```sh
-work=$(mktemp -d)
-JOE_SAVE="$work/hof" JOE_SILENT=1 JOE_REPLAY=1 JOE_CAPTURE="$work/verkauf.png" \
-  "dist/Farmer Joe’s.app/Contents/MacOS/farmerjoe"
-```
+`cargo xtask macos` baut die lokal signierte `dist/Farmer Joe.app`. `cargo xtask android` erzeugt `dist/FarmerJoe.apk`. `cargo xtask all` baut beide Pakete. Die Spielversion stammt aus dem Hauptpaket in Cargo.toml.
 
-Mit `JOE_FRAME=134` endet die Aufnahme beim Eiertransport. Für Vergleichsläufe gibt es `JOE_FULLSCREEN=1`, `JOE_SMALL=1`, `JOE_NO_MSAA=1` und `JOE_NO_SHADOWS=1`. Das Protokoll misst die Abstände der Zeichenaufrufe der App. Die tatsächlich angezeigten Bilder und die Touch-Reaktion sind auf jedem Tablet getrennt zu prüfen.
+## Technik
+
+- [game](src/game.rs) enthält die Regeln. Aktive und abwesende Farmen verwenden dieselbe Simulation mit 120 Schritten pro Sekunde.
+- [app](src/app.rs) verarbeitet Geräteereignisse und koordiniert Pause, Fortschritt und [Spielstand](src/save.rs).
+- [native](src/native.rs) verbindet die winit-Ereignisschleife mit [wgpu](src/gpu.rs) und einem eigenen [WGSL-Shader](src/sprites.wgsl). Der Mac verwendet Metal, Android verwendet Vulkan.
+- [farm.json](assets/farm.json) legt die Grundstücke, Startzustände, Stationen und Preise fest. [scene.json](assets/scene.json), [art.json](assets/art.json), [hud.json](assets/hud.json) und [window.json](assets/window.json) bestimmen Ansicht, Grafik, Bedienflächen und Geräteprofile.
+
+## Abhängigkeiten
+
+Beide Plattformen verwenden wgpu 31.0.1 und winit 0.30.13. Die nächste winit-Reihe 0.31 ist beim Bau dieser Version noch eine Vorabversion. Cargo meldet für die stabilen direkten Abhängigkeiten keine ausstehenden Aktualisierungen.
+
+Einzelne Bibliotheken verlangen weiterhin ältere indirekte Versionen. Cargo löst diese neben den neueren Versionen auf.
+
+| Bereich | Indirekte Versionsgrenzen |
+| --- | --- |
+| macOS über winit und Core Graphics | objc2 0.5.3, objc2-foundation 0.2.2, block2 0.5.1, bitflags 1.3.2 |
+| Android über ndk, ndk-sys und gpu-allocator | jni-sys 0.3.1, thiserror 1.0.69, hashbrown 0.16.1 |
+| Beide Plattformen über png und prozedurale Makros | miniz_oxide 0.8.9, syn 2.0.119 |
+
+## Lizenz
+
+Der Spielcode steht unter [AGPL-3.0-or-later](LICENSE). Die für das Spiel erzeugten Hofgrafiken liegen in `assets/art`. Die Schrift Nunito stammt vom Nunito-Projekt und steht unter der [SIL Open Font License 1.1](assets/art/OFL.txt).
