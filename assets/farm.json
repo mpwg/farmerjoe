@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "size": [14, 10],
+  "tile": 1.25,
+  "columns": 5,
+  "rows": 2,
+  "first": [-2.5, 0.93],
+  "well": [-4.65, 0.95],
+  "seeds": [-3.35, -1.8],
+  "stand": [2.6, -1.8],
+  "reach": 0.8,
+  "spawn": [0, 0],
+  "speed": 4.5,
+  "worker_speed": 2.8,
+  "rest": [[-3.85, 2.5], [-2.1, -1.25], [-4.9, -0.3], [3.95, -0.9]],
+  "initial": [
+    {"Seeded": 0}, {"Seeded": 2}, "Ripe", "Ripe", "Ripe",
+    "Empty", "Empty", "Empty", {"Growing": 16}, {"Growing": 8}
+  ],
+  "money": 0,
+  "customers": [1, 2],
+  "levels": [
+    {"price": 0, "capacity": 3},
+    {"price": 25, "capacity": 5},
+    {"price": 100, "capacity": 8},
+    {"price": 250, "capacity": 10}
+  ],
+  "jobs": ["Pflüger", "Säer", "Bewässerer", "Erntehelfer"],
+  "plots": [
+    {
+      "id": "wheat", "name": "Weizen", "center": [0, 0],
+      "price": 0, "value": 5, "growth": 16,
+      "unlock": [10, 25, 50, 100], "wages": [30, 65, 120, 200]
+    },
+    {
+      "id": "corn", "name": "Mais", "center": [14, 0],
+      "price": 120, "value": 8, "growth": 18,
+      "unlock": [15, 35, 65, 125], "wages": [60, 110, 180, 350]
+    },
+    {
+      "id": "carrot", "name": "Karotten", "center": [0, 10],
+      "price": 240, "value": 12, "growth": 12,
+      "unlock": [20, 45, 80, 150], "wages": [90, 160, 300, 480]
+    }
+  ]
+}
