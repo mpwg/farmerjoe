@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 1024 1024">
+  <defs>
+    <path id="tile" d="M383 100H641Q797 100 860 164T924 383V641Q924 797 860 860T641 924H383Q227 924 164 860T100 641V383Q100 227 164 164T383 100Z"/>
+    <clipPath id="frame"><use href="#tile"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#4DB9CE"/>
+      <stop offset=".48" stop-color="#99DADA"/>
+      <stop offset="1" stop-color="#FFF1C8"/>
+    </linearGradient>
+    <linearGradient id="meadow" x2=".15" y2="1">
+      <stop stop-color="#D2E76B"/>
+      <stop offset=".5" stop-color="#A6C959"/>
+      <stop offset="1" stop-color="#609735"/>
+    </linearGradient>
+    <linearGradient id="track" x2="0" y2="1">
+      <stop stop-color="#E9A64D"/>
+      <stop offset="1" stop-color="#FFE28D"/>
+    </linearGradient>
+    <linearGradient id="boards" x2=".28" y2="1">
+      <stop stop-color="#FE9F4F"/>
+      <stop offset=".52" stop-color="#E85332"/>
+      <stop offset="1" stop-color="#B83B32"/>
+    </linearGradient>
+    <linearGradient id="roof" x2="0" y2="1">
+      <stop stop-color="#3D6661"/>
+      <stop offset="1" stop-color="#183739"/>
+    </linearGradient>
+  </defs>
+  <g fill="#183739">
+    <use href="#tile" y="18" opacity=".08"/>
+    <use href="#tile" y="10" opacity=".14"/>
+    <use href="#tile" y="5" opacity=".2"/>
+  </g>
+  <g clip-path="url(#frame)">
+    <path d="M0 0H1024V658H0Z" fill="url(#sky)"/>
+    <circle cx="710" cy="320" r="152" fill="#FFF6AB" opacity=".28"/>
+    <circle cx="710" cy="320" r="124" fill="#FFDB72" stroke="#FFF1A4" stroke-width="9"/>
+    <path d="M96 345Q97 304 159 304C174 223 288 228 307 289Q374 285 381 345Z" fill="#FFFCE7" opacity=".86"/>
+    <path d="M65 513Q195 376 388 467T716 466Q849 383 950 431V746H65Z" fill="#67985C"/>
+    <path d="M70 494Q218 453 402 576T967 610V730H70Z" fill="#43744A"/>
+    <path d="M64 678Q516 537 958 483V979H64Z" fill="url(#meadow)"/>
+    <path d="M96 707Q304 616 561 646T953 721L965 780Q665 662 501 694T80 826Z" fill="#82B644"/>
+    <path d="M448 670Q355 839 598 972H990Q578 807 576 670Z" fill="#C79040"/>
+    <path d="M448 670Q380 839 632 972H953Q568 807 576 670Z" fill="url(#track)"/>
+    <path d="M50 824Q222 713 402 735Q236 762 51 912ZM142 956Q239 826 423 811Q229 887 226 984Z" fill="#BCD95C"/>
+    <ellipse cx="474" cy="673" rx="324" ry="36" fill="#294835" opacity=".33"/>
+
+    <!-- Scheune mit Mansarddach, Heuboden und gekreuzten Torstreben -->
+    <path d="M278 464 361 350 512 282 663 350 746 464V678H278Z" fill="url(#boards)"/>
+    <path d="M278 502H746V561H278Z" fill="#A33F32"/>
+    <path d="M339 531V677M377 531V677M647 531V677M685 531V677M401 377V508M623 377V508"
+          fill="none" stroke="#841E29" stroke-width="9" opacity=".28"/>
+    <path d="M255 517 352 364 512 284 672 364 769 517" fill="none"
+          stroke="#892F2D" stroke-linejoin="round" stroke-width="64" opacity=".55"/>
+    <path d="M256 493 352 341 512 261 672 341 768 493" fill="none"
+          stroke="url(#roof)" stroke-linejoin="round" stroke-linecap="round" stroke-width="74"/>
+    <path d="M224 477 327 317 512 226 697 317 800 477" fill="none"
+          stroke="#67938B" stroke-linejoin="round" stroke-linecap="round" stroke-width="12"/>
+    <g fill="#203E3D" stroke="#FFF1C8" stroke-width="30">
+      <path d="M278 508H746M295 512V678M729 512V678"/>
+      <path d="M464 376H560V461H464Z"/>
+      <path d="M410 514H614V678H410Z"/>
+    </g>
+    <path d="M408 517 616 679M408 679 616 517" stroke="#FFF1C8" stroke-width="24"/>
+    <path d="M386 693H638" stroke="#734232" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <use href="#tile" fill="none" stroke="#FFFCE7" stroke-width="6" opacity=".48"/>
+</svg>
