@@ -4,6 +4,7 @@ use std::{
     fs::{self, File},
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -107,7 +108,12 @@ fn replace(path: &Path, data: &[u8]) -> Result<()> {
     fs::create_dir_all(dir)?;
     // A file on the same filesystem can be renamed over the previous save atomically.
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let tmp = dir.join(format!(".farmerjoe-{}-{stamp}.tmp", std::process::id()));
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+    let tmp = dir.join(format!(
+        ".farmerjoe-{}-{stamp}-{serial}.tmp",
+        std::process::id()
+    ));
     let mut file = File::create_new(&tmp)?;
     let result = (|| {
         file.write_all(data)?;
@@ -141,6 +147,28 @@ mod tests {
         let farm = Farm::parse(include_bytes!("../assets/farm.json")).unwrap();
         let save = Save::open(dir.0.join("hof.json"), &farm).unwrap();
         (dir, farm, save)
+    }
+
+    #[test]
+    fn simultaneous_saves_to_distinct_files_keep_their_own_balances() {
+        let (dir, farm, original) = setup("simultaneous");
+        let gate = std::sync::Barrier::new(8);
+        std::thread::scope(|s| {
+            for slot in 0..8 {
+                let mut save = original.clone();
+                save.path = dir.0.join(format!("farm-{slot}.json"));
+                let (gate, farm) = (&gate, &farm);
+                s.spawn(move || {
+                    gate.wait();
+                    for turn in 1..=12 {
+                        save.game.money = slot * 100 + turn;
+                        save.store().unwrap();
+                        let restored = Save::open(save.path.clone(), farm).unwrap();
+                        assert_eq!(restored.game.money, slot * 100 + turn);
+                    }
+                });
+            }
+        });
     }
 
     #[test]
