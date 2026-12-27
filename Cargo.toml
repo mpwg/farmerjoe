@@ -32,3 +32,7 @@ opt-level = 1
 
 [profile.release]
 strip = "debuginfo"
+
+[workspace]
+members = ["xtask"]
+resolver = "3"
