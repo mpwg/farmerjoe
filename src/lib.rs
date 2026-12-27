@@ -1,4 +1,7 @@
+mod camera;
+mod farm;
 mod geo;
+mod render;
 #[cfg(target_os = "macos")]
 pub fn run() -> anyhow::Result<()> {
     let events = winit::event_loop::EventLoop::new()?;
