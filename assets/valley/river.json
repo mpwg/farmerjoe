@@ -1,0 +1,46 @@
+{
+  "version": 1, "units": "m", "axes": "X,Y up,Z", "time": "s", "angles": "rad",
+  "data": {
+    "banks": {
+      "samples": 67, "start_z": -6.1, "step": 0.44, "rock_every": 3,
+      "pool_slope": 0.46, "pool_extra_width": 1.43, "margin": 1.35,
+      "height": 0.09, "size": [0.46,0.31,0.43],
+      "colors": ["#c1bba4","#929889","#a3a59b","#c1bba4","#929889"]
+    },
+    "glints": {
+      "count": 32, "start_z": -4, "step": 3.1, "speed": 0.86, "length": 21,
+      "spread": 0.91, "angle_step": 5.7, "height": 0.031, "size": [0.17,0.012,0.052],
+      "pulse": 0.24, "pulse_rate": 1, "pulse_step": 1, "color": "#90eeeb"
+    },
+    "cliff": {
+      "count": 13, "offset_from_source": [-3.13,0], "step": 0.52, "height": 2.6,
+      "height_wave": 0.43, "height_phase": 0.67, "depth_wave": 0.18, "depth_phase": 1.1,
+      "base": 0, "radii": [0.92,0.69], "colors": ["#878189","#ab9d8b","#978e87"],
+      "moss": {"offset": [0,0,0], "size": [1.68,0.48,1.42], "color": "#74a635"},
+      "opening": [4,8],
+      "boulder": {"offset": [0,0.59,0.66], "size": [1.45,1.53,1.7], "color": "#a6a198"}
+    },
+    "waterfall": {
+      "count": 9, "offset_from_source": [-1.27,0.94], "step": 0.283,
+      "depth_phase": 8, "depth_wave": 0.058,
+      "start": [0,2.88,-0.34], "end": [0,0.16,0.63], "radii": [0.2,0.259],
+      "colors": ["#49cbdd","#8befef","#55dce4"],
+      "flow_phase": 0.72, "flow_rate": 1.5, "flow_distance": [0,-2.37,0.86],
+      "streak": {"from": [0,2.88,-0.17], "to": [0,2.54,-0.03], "radii": [0.041,0.029], "color": "#e6ffff"},
+      "foam": {"offset": [0,0.18,0.79], "size": [0.81,0.53,0.85], "color": "#c1f9f4"},
+      "foam_wave": 0.11, "foam_rate": 3, "foam_phase": 1,
+      "spray": {"offset": [0.11,0.66,1.1], "size": [0.17,0.17,0.17], "color": "#f6fffe"},
+      "spray_distance": [0,-0.4,0.3]
+    },
+    "bridge": {
+      "planks_per_side": 6, "step": 0.293, "base": 0.079, "arch": 0.14,
+      "plank_size": [0.28,0.17,1.85], "wood": ["#d5924e","#e0a560"],
+      "rail_distance": 0.82, "post_offsets": [-1.72,0,1.72],
+      "post": [
+        {"from": [0,0,0], "to": [0,0.81,0], "radii": [0.105,0.105], "color": "#84442a"},
+        {"from": [0,0.77,0], "to": [0,0.84,0], "radii": [0.12,0.12], "color": "#f4cb79"}
+      ],
+      "rail": {"offset": [0,0.56,0], "size": [3.6,0.115,0.1], "color": "#b96831"}
+    }
+  }
+}

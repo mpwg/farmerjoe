@@ -224,7 +224,29 @@ impl Renderer {
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or_else(|| anyhow::anyhow!("No surface format for {:?}", info.backend))?;
-        config.present_mode = PresentMode::Fifo;
+        let caps = surface.get_capabilities(&adapter);
+        if caps.present_modes.contains(&PresentMode::Fifo) {
+            config.present_mode = PresentMode::Fifo
+        }
+        if caps.alpha_modes.contains(&CompositeAlphaMode::Opaque) {
+            config.alpha_mode = CompositeAlphaMode::Opaque
+        }
+        if let Some(fmt) = caps.formats.iter().find(|f| {
+            matches!(
+                f,
+                TextureFormat::Bgra8UnormSrgb | TextureFormat::Rgba8UnormSrgb
+            )
+        }) {
+            config.format = *fmt
+        }
+        eprintln!(
+            "Surface {:?} {:?} {:?}, GPU features {:?}, device limit 2D {}",
+            config.format,
+            config.color_space,
+            config.present_mode,
+            gpu.features(),
+            gpu.limits().max_texture_dimension_2d
+        );
         let low = info.name.to_ascii_lowercase().contains("mali");
         let max_width = if cfg!(target_os = "android") {
             if low { 1024 } else { 1088 }
@@ -251,7 +273,7 @@ impl Renderer {
         let screen = pipeline(&gpu, include_str!("screen.wgsl"), config.format, 1, false);
         let camera = gpu.create_buffer(&BufferDescriptor {
             label: None,
-            size: 16,
+            size: size_of::<[[f32; 4]; 12]>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

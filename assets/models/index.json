@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "axes": "X,Y up,Z",
+  "angles": "rad",
+  "time": "s",
+  "staff": ["joe","harvester","planter","rancher","miller","baker","merchant","gardener"],
+  "customers": ["bun","puffs","quiff","long","braids","curls"],
+  "buildings": [
+    {"id":"cottage","path":"models/cottage.json"},
+    {"id":"mill","path":"models/mill.json"},
+    {"id":"bakery","path":"models/bakery.json"},
+    {"id":"market","path":"models/market.json"},
+    {"id":"barn","path":"models/barn.json"}
+  ],
+  "cow": {"id":"cow","path":"models/cow.json"},
+  "hen": {"id":"hen","path":"models/hen.json"},
+  "fox": {"id":"fox","path":"models/fox.json"},
+  "farmer": {"id":"farmer","path":"models/farmer.json"},
+  "carrier": {"id":"carrier","path":"models/carrier.json"},
+  "customer": {"id":"customer","path":"models/customer.json"}
+}

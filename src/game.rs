@@ -12,26 +12,44 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const BRIDGE: f32 = 1.65;
-pub fn river(z: f32) -> f32 {
-    6.05 + 0.58 * (0.62 * z).sin()
+use crate::level::{market, scene};
+pub fn bridge() -> f32 {
+    scene().river.bridge
 }
-pub const FLOWER: Vec2 = vec2(9.05, -1.25);
-pub const GARDEN: Vec2 = vec2(3.55, -0.15);
-pub const HOUSE: [Vec2; 5] = [
-    vec2(2.20, -3.65),
-    vec2(-6.20, -5.30),
-    vec2(-11.1, -5.30),
-    vec2(-4.55, 6.78),
-    vec2(-11.90, 6.42),
-];
-pub const COW: Vec2 = vec2(-8.3, 5.6);
-pub const HEN: Vec2 = vec2(-1.85, -3.17);
-pub const FOX: Vec2 = vec2(9.5, 2.52);
-pub const ROCK: Vec2 = vec2(10.98, -1.55);
-pub const RELIC: Vec2 = vec2(11.9, 5.5);
+pub fn river(z: f32) -> f32 {
+    let [x, a, k, _] = scene().river.curve;
+    x + a * (k * z).sin()
+}
+pub fn flower() -> Vec2 {
+    scene().flower
+}
+pub fn garden() -> Vec2 {
+    scene().garden
+}
+pub fn house() -> [Vec2; 5] {
+    scene().buildings.each_ref().map(|b| b.pos)
+}
+pub fn cow() -> Vec2 {
+    scene().cow
+}
+pub fn fox() -> Vec2 {
+    scene().fox
+}
+pub fn rock() -> Vec2 {
+    scene().rock
+}
+pub fn relic() -> Vec2 {
+    scene().relic
+}
+pub fn relic_home() -> Vec2 {
+    scene().relic_home
+}
+pub fn lene() -> Vec2 {
+    scene().lene
+}
 pub fn field(i: usize) -> Vec2 {
-    vec2(-12.10 + 2.3 * (i % 2) as f32, -1.32 + 2.18 * (i / 2) as f32)
+    let c = scene().field_columns;
+    scene().field_origin + scene().field_step * vec2((i % c) as f32, (i / c) as f32)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -47,25 +65,25 @@ pub enum Spot {
 impl Spot {
     pub fn pos(self) -> Vec2 {
         match self {
-            Self::Flower => FLOWER,
-            Self::Garden => GARDEN,
-            Self::House(i) => HOUSE[i],
+            Self::Flower => flower(),
+            Self::Garden => garden(),
+            Self::House(i) => house()[i],
             Self::Plot(i) => field(i),
-            Self::Cow => COW,
-            Self::Hen => crate::market::TRAYS,
-            Self::Fox => FOX,
-            Self::Relic => RELIC,
+            Self::Cow => cow(),
+            Self::Hen => market().coop.pos,
+            Self::Fox => fox(),
+            Self::Relic => relic(),
         }
     }
     fn approach(self) -> Vec2 {
         self.pos()
             + match self {
-                Self::House(_) => vec2(0., 2.05),
-                Self::Cow => vec2(1.35, 0.),
-                Self::Hen => vec2(0., 0.92),
-                Self::Fox => vec2(-0.9, 0.),
-                Self::Plot(_) => vec2(0., 0.75),
-                _ => vec2(0., 0.84),
+                Self::House(_) => scene().approach.house,
+                Self::Cow => scene().approach.cow,
+                Self::Hen => market().coop.approach,
+                Self::Fox => scene().approach.fox,
+                Self::Plot(_) => scene().approach.plot,
+                _ => scene().approach.find,
             }
     }
 }
@@ -90,7 +108,7 @@ impl Default for Game {
             version: 2,
             farm: Farm::default(),
             market: Market::default(),
-            joe: [-0.67, 0.35],
+            joe: scene().spawn.into(),
             found: false,
             planted: false,
             growth: 0.,
@@ -107,10 +125,7 @@ impl Game {
         let mut g: Self = serde_json::from_str(data)?;
         // The new coop and the long counter occupy previously walkable land.
         if g.version == 1 {
-            ensure!(
-                g.joe[0].abs() <= 13.8 && (-7.15..=9.0).contains(&g.joe[1]),
-                "position"
-            );
+            ensure!(scene().bounds.contains(g.joe.into()), "position");
             if !walkable(g.joe.into()) {
                 g.joe = Game::default().joe;
             }
@@ -163,7 +178,7 @@ impl Game {
         ok
     }
     pub fn discover(&mut self, s: Spot) -> bool {
-        if s.approach().distance(self.joe.into()) > 0.57 {
+        if s.approach().distance(self.joe.into()) > scene().approach.reach {
             return false;
         }
         match s {
@@ -181,37 +196,38 @@ impl Game {
     }
     pub fn station_at(&self, cam: Camera, p: Vec2) -> Option<Station> {
         let q = cam.ground(p);
-        if (q - crate::market::TRAYS)
-            .abs()
-            .cmple(vec2(1.24, 0.66))
-            .all()
-            || ((p - cam.project(crate::market::TRAYS, 0.78)) / (cam.scale() * vec2(1.23, 1.18)))
-                .length_squared()
+        let m = market();
+        let [height, x, y] = m.coop.face;
+        if (q - m.coop.pos).abs().cmple(m.coop.pick).all()
+            || ((p - cam.project(m.coop.pos, height)) / (cam.scale() * vec2(x, y))).length_squared()
                 < 1.
         {
             return Some(Station::Coop);
         }
-        let table = cam.ground(p + vec2(0., crate::camera::RISE * 0.8 * cam.scale()));
-        if (-3.35..=3.22).contains(&table.x) && (table.y - 3.05).abs() < 0.83 {
-            return Some(if table.x < -1.78 {
+        let table = cam
+            .ground(p + Vec2::Y * crate::level::view().rise() * m.counter.height * cam.scale())
+            - m.counter.pos;
+        if m.counter.pick.contains(table) {
+            return Some(if table.x < m.counter.cash_edge {
                 Station::Till
             } else {
                 Station::Counter
             });
         }
-        for (i, pad) in crate::market::PADS.iter().enumerate() {
-            if (*pad - q).abs().max_element() < 1.30 {
-                return Some(Station::Pad(i));
-            }
-        }
-        None
+        m.pads
+            .iter()
+            .position(|pad| (*pad - q).abs().max_element() < m.pad_pick)
+            .map(Station::Pad)
     }
     pub fn pick(&self, cam: Camera, p: Vec2) -> Option<Spot> {
         let mut best = None;
         let mut near = f32::MIN;
-        let mut zone = |s: Option<Spot>, pos: Vec2, y: f32, w: f32, h: f32| {
+        let mut zone = |s: Option<Spot>, pos: Vec2, [y, w, h]: [f32; 3]| {
             let r = vec2(w, h) * cam.scale();
-            if ((p - cam.project(pos, y)) / r.max(Vec2::splat(27.))).length_squared() <= 1. {
+            if ((p - cam.project(pos, y)) / r.max(Vec2::splat(scene().pick.minimum)))
+                .length_squared()
+                <= 1.
+            {
                 let d = Camera::depth(pos, y);
                 if d >= near {
                     best = s;
@@ -219,54 +235,35 @@ impl Game {
                 }
             }
         };
-        for (i, q) in HOUSE.iter().enumerate() {
-            zone(Some(Spot::House(i)), *q, 1.43, 1.96, 1.94)
+        let d = &scene().pick;
+        for (i, q) in house().iter().enumerate() {
+            zone(Some(Spot::House(i)), *q, d.house)
         }
         for i in 0..6 {
-            zone(Some(Spot::Plot(i)), field(i), 0.19, 1.12, 0.84)
+            zone(Some(Spot::Plot(i)), field(i), d.plot)
         }
-        zone(Some(Spot::Cow), COW, 0.64, 1.25, 1.);
-        zone(Some(Spot::Hen), HEN, 0.42, 0.65, 0.6);
-        zone(Some(Spot::Fox), FOX, 0.45, 0.76, 0.74);
+        zone(Some(Spot::Cow), cow(), d.cow);
+        for pos in market().coop.hens {
+            zone(Some(Spot::Hen), market().coop.pos + pos, d.hen)
+        }
+        zone(Some(Spot::Fox), fox(), d.fox);
         zone(
             Some(Spot::Garden),
-            GARDEN,
-            if self.planted { 0.85 } else { 0.14 },
-            1.06,
-            if self.planted { 1.35 } else { 0.8 },
+            garden(),
+            if self.planted { d.planted } else { d.garden },
         );
         if !self.found {
-            zone(Some(Spot::Flower), FLOWER, 0.95, 0.8, 1.04)
+            zone(Some(Spot::Flower), flower(), d.flower)
         }
         if !self.relic {
-            zone(Some(Spot::Relic), RELIC, 0.5, 0.7, 0.8)
+            zone(Some(Spot::Relic), relic(), d.relic)
         }
-        zone(None, ROCK, 0.59, 0.82, 0.88);
+        zone(None, rock(), d.rock);
         best
     }
 }
 pub fn walkable(p: Vec2) -> bool {
-    if !(p.x.abs() <= 13.8 && (-7.15..=9.0).contains(&p.y)) {
-        return false;
-    }
-    if (p.y - BRIDGE).abs() > 0.68 && (p.x - river(p.y)).abs() < 1.59 {
-        return false;
-    }
-    if p.y < -3.1 && (p.x - 6.15).abs() < 2.72 {
-        return false;
-    }
-    if (-2.96..0.13).contains(&p.x) && (-4.96..-1.10).contains(&p.y)
-        || (-3.40..3.34).contains(&p.x) && (2.48..3.67).contains(&p.y)
-    {
-        return false;
-    }
-    if p.distance(ROCK) < 0.93 || p.distance(COW) < 0.86 {
-        return false;
-    }
-    !HOUSE.iter().any(|q| {
-        let v = (*q - p).abs();
-        v.x < 2.02 && v.y < 1.53
-    })
+    scene().walkable(p)
 }
 fn clear(a: Vec2, b: Vec2) -> bool {
     let n = (a.distance(b) * 70.).ceil().max(1.) as usize;
@@ -282,21 +279,26 @@ pub fn route(start: Vec2, end: Vec2) -> VecDeque<Vec2> {
         path.push_back(end);
         return path;
     }
-    const W: usize = 57;
-    const N: usize = W * 35;
-    let world = |i: usize| vec2((i % W) as f32 * 0.5 - 14., (i / W) as f32 * 0.5 - 8.);
-    let mut parent = [usize::MAX; N];
+    let step = scene().grid;
+    let bounds = scene().bounds;
+    let origin = (bounds.0 / step).floor() * step;
+    let dims = ((bounds.1 - origin) / step).ceil().as_uvec2() + glam::UVec2::ONE;
+    let w = dims.x as usize;
+    let n = w * dims.y as usize;
+    let stride = w as isize;
+    let world = |i: usize| origin + vec2((i % w) as f32, (i / w) as f32) * step;
+    let mut parent = vec![usize::MAX; n];
     let mut q = VecDeque::new();
     for (i, p) in parent.iter_mut().enumerate() {
         let v = world(i);
-        if v.distance_squared(start) < 0.85 && clear(start, v) {
+        if v.distance_squared(start) < 3.5 * step * step && clear(start, v) {
             *p = i;
             q.push_back(i);
         }
     }
     while let Some(i) = q.pop_front() {
         let a = world(i);
-        if a.distance_squared(end) < 1. && clear(a, end) {
+        if a.distance_squared(end) < 4. * step * step && clear(a, end) {
             let mut j = i;
             path.push_front(end);
             loop {
@@ -316,11 +318,20 @@ pub fn route(start: Vec2, end: Vec2) -> VecDeque<Vec2> {
             }
             return smooth;
         }
-        for d in [1, -1, 57, -57, 58, -58, 56, -56] {
+        for d in [
+            1,
+            -1,
+            stride,
+            -stride,
+            stride + 1,
+            -stride - 1,
+            stride - 1,
+            1 - stride,
+        ] {
             let j = i.wrapping_add_signed(d);
-            if j < N
+            if j < n
                 && parent[j] == usize::MAX
-                && a.distance_squared(world(j)) < 0.6
+                && a.distance_squared(world(j)) < 2.1 * step * step
                 && clear(a, world(j))
             {
                 parent[j] = i;
@@ -350,7 +361,7 @@ impl Motion {
     pub fn step(&mut self, g: &mut Game, dir: Vec2, dt: f32) -> Option<Spot> {
         let start = Vec2::from(g.joe);
         let mut pos = start;
-        let step = dt.min(0.1) * 4.65;
+        let step = dt.min(0.1) * scene().speed;
         if dir.length_squared() > 0.01 {
             self.stop();
             let d = dir.clamp_length_max(1.) * step;
@@ -375,7 +386,7 @@ impl Motion {
             self.yaw = (pos.x - start.x).atan2(pos.y - start.y);
             g.joe = pos.into();
         }
-        if pos.x > 7.7 && pos.y < 0.2 {
+        if pos.x > scene().discover_beyond.x && pos.y < scene().discover_beyond.y {
             g.waterfall = true
         }
         if self.path.is_empty()
@@ -498,8 +509,14 @@ mod tests {
         let mut g = Game::default();
         let mut m = Motion::default();
         let c = Camera::default();
-        assert_eq!(g.pick(c, c.project(FLOWER, 1.)), Some(Spot::Flower));
-        assert_ne!(g.pick(c, c.project(ROCK, 0.6)), Some(Spot::Flower));
+        assert_eq!(
+            g.pick(c, c.project(flower(), scene().pick.flower[0])),
+            Some(Spot::Flower)
+        );
+        assert_ne!(
+            g.pick(c, c.project(rock(), scene().pick.rock[0])),
+            Some(Spot::Flower)
+        );
         assert!(!g.discover(Spot::Flower));
         m.go(&g, Some(Spot::Flower), Vec2::ZERO);
         for _ in 0..300 {
@@ -521,7 +538,7 @@ mod tests {
     fn old_farm_keeps_progress_when_the_new_market_blocks_joe() {
         let mut old = serde_json::to_value(Game::default()).unwrap();
         old["version"] = 1.into();
-        old["joe"] = serde_json::json!([0.0, 3.0]);
+        old["joe"] = serde_json::json!(market().counter.pos);
         old["farm"]["coins"] = 114.into();
         old.as_object_mut().unwrap().remove("market");
         let g = Game::decode(&old.to_string()).unwrap();

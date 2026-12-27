@@ -1,0 +1,68 @@
+{
+  "version": 1, "units": "m", "axes": "X,Y up,Z", "time": "s", "angles": "rad",
+  "data": {
+    "seed": 87,
+    "forest": {
+      "attempts": 165, "origin": [-21,-17], "extent": [43,33],
+      "clearing": [[-14.3,-8.66],[14.3,11.8]], "height": 1.98, "height_variation": 3.48
+    },
+    "trees": [
+      {"pos": [-12,-3], "height": 3.8, "variant": 1},
+      {"pos": [-13.65,-1.55], "height": 2.75, "variant": 2},
+      {"pos": [-3.85,-6.45], "height": 2.85, "variant": 3},
+      {"pos": [-0.5,-5.9], "height": 3.8, "variant": 4},
+      {"pos": [9.82,-4.75], "height": 3.92, "variant": 5},
+      {"pos": [11.9,-2.14], "height": 3.54, "variant": 6},
+      {"pos": [12.95,1.5], "height": 2.9, "variant": 7},
+      {"pos": [10.5,7.88], "height": 2.6, "variant": 8},
+      {"pos": [-2.41,9.91], "height": 2.48, "variant": 9},
+      {"pos": [-9.8,9.21], "height": 3.5, "variant": 10},
+      {"pos": [4.65,9.5], "height": 2.22, "variant": 11},
+      {"pos": [-14.65,3.7], "height": 3.5, "variant": 12}
+    ],
+    "tree": {
+      "shade": {"offset": [0.18,-0.18], "size": [1.12,0.74]},
+      "trunk": {"from": [0,0,0], "to": [-0.03,0.68,0], "radii": [0.083,0.041], "color": "#895335"},
+      "fir": {
+        "every": 3, "base": 0.2, "base_step": 0.21, "top": 0.71, "top_step": 0.19,
+        "radius": 0.315, "taper": 0.058, "tip_radius": 0.025,
+        "colors": ["#1d7355","#348957","#68a74b"]
+      },
+      "leaves": ["#679f3b","#459560","#86b537","#4c9745","#317c50"],
+      "crown": [
+        {"offset": [-0.15,0.565,0], "diameter": 0.475},
+        {"offset": [0.14,0.59,0], "diameter": 0.53},
+        {"offset": [0,0.78,0], "diameter": 0.51}
+      ],
+      "fruit": {
+        "leaf_index": 2, "count": 4, "angle_step": 2.7, "spread": 0.22, "bottom": 0.48,
+        "step": 0.09, "front": 0.22, "diameter": 0.2, "color": "#f4582e"
+      }
+    },
+    "meadow": {
+      "scatter": {
+        "attempts": 550, "origin": [-15.5,-9], "extent": [31,19],
+        "clearing": [[-13.5,-5],[4.45,5.5]], "height": 0.18, "height_variation": 0.24
+      },
+      "river_clearance": 1.77, "waterfall_clearance": [[3.1,-9],[8.9,-3.2]],
+      "tuft_every": 4, "tuft_height": 0.12,
+      "tufts": [
+        {"offset": [-0.18,0.06], "flowers": true},
+        {"offset": [0,0], "flowers": false},
+        {"offset": [0.18,-0.06], "flowers": true}
+      ],
+      "tuft_size": [0.6,1,0.52], "tuft_color": "#569b38",
+      "bloom_skip": 3, "bloom_height": 0.77, "bloom_diameter": 0.135, "bloom_interval": 8,
+      "blooms": ["#ffeee0","#ffdb2d","#ff7655","#ff9aba"],
+      "patch_height": 0.002, "patch_size": [0.28,0.007,0.18], "patch_variation": [0.3,0.17],
+      "grasses": ["#79af3d","#9ac74c"]
+    },
+    "flower": {
+      "sway": 0.046, "sway_rate": 2.5, "sway_phase_per_m": 1,
+      "stem": {"from": [0,0,0], "to": [0,1,0], "radii": [0.043,0.03], "color": "#459639"},
+      "leaf": {"offset": [0.15,0.44,0], "size": [0.4,0.16,0.22], "color": "#57ab27"},
+      "petals": 5, "spin": 0.1, "petal_spread": [0.268,0.19,-0.19], "petal_diameter": 0.385,
+      "heart": {"offset": [0,0.082,0.1], "size": [0.37,0.37,0.37], "color": "#ffb920"}
+    }
+  }
+}

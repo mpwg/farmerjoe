@@ -1,16 +1,19 @@
 //! Goods live either at the source, in Joe's arms or at the counter.
 //! Payment only reaches the wallet when Joe actually collects it.
 use crate::farm::Farm;
-use glam::{Vec2, vec2};
+use crate::level::market;
+use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
-pub const TRAYS: Vec2 = vec2(-0.88, -1.58);
-pub const DESK: Vec2 = vec2(0.20, 3.05);
-pub const TILL: Vec2 = vec2(-2.48, 3.05);
-pub const PADS: [Vec2; 2] = [vec2(-3.85, -0.36), vec2(-6.86, -0.36)];
+pub fn pads() -> [Vec2; 2] {
+    market().pads
+}
+pub fn lanes() -> [f32; 4] {
+    let c = &market().counter;
+    c.lanes.map(|dx| dx + c.pos.x)
+}
 pub const PRICES: [u32; 2] = [24, 48];
 pub const CAP: usize = 10;
-pub const LANES: [f32; 4] = [-1.28, -0.08, 1.12, 2.32];
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Goods {
     Eggs,
@@ -29,7 +32,7 @@ impl Goods {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Station {
     Coop,
     Counter,
@@ -38,33 +41,37 @@ pub enum Station {
 }
 impl Station {
     pub fn pos(self) -> Vec2 {
+        let m = market();
         match self {
-            Self::Coop => TRAYS,
-            Self::Counter => DESK,
-            Self::Till => TILL,
-            Self::Pad(i) => PADS[i],
+            Self::Coop => m.coop.pos,
+            Self::Counter => m.counter.pos,
+            Self::Till => m.counter.pos + m.counter.till,
+            Self::Pad(i) => m.pads[i],
         }
     }
     pub fn target(self) -> Vec2 {
         self.pos()
             + match self {
-                Self::Coop => vec2(0., 0.92),
-                Self::Counter | Self::Till => vec2(0., -0.90),
-                Self::Pad(_) => vec2(0., 0.37),
+                Self::Coop => market().coop.approach,
+                Self::Counter | Self::Till => market().counter.approach,
+                Self::Pad(_) => market().pad_approach,
             }
     }
     pub fn at(p: Vec2) -> Option<Self> {
-        if p.distance(TRAYS) < 1.36 {
+        let m = market();
+        let table = p - m.counter.pos;
+        if p.distance(m.coop.pos) < m.coop.reach {
             return Some(Self::Coop);
         }
-        if p.distance(TILL) < 1.32 && p.y < 3.05 {
+        if table.distance(m.counter.till) < m.counter.cash_radius && table.y < 0. {
             return Some(Self::Till);
         }
-        if p.y > 1.82 && p.y < 3.0 && p.x >= -1.87 && p.x <= 3.17 {
+        if m.counter.reach.contains(table) {
             return Some(Self::Counter);
         }
-        PADS.iter()
-            .position(|q| (*q - p).abs().max_element() <= 1.05)
+        pads()
+            .iter()
+            .position(|q| (*q - p).abs().max_element() <= m.pad_reach)
             .map(Self::Pad)
     }
 }
@@ -209,9 +216,9 @@ impl Market {
                     .enumerate()
                     .filter(|(_, b)| b.away == 0)
                     .min_by(|(i, _), (j, _)| {
-                        (LANES[*i] - pos.x)
+                        (lanes()[*i] - pos.x)
                             .abs()
-                            .total_cmp(&(LANES[*j] - pos.x).abs())
+                            .total_cmp(&(lanes()[*j] - pos.x).abs())
                     });
                 let Some((i, _)) = slot else {
                     return Event::None;
@@ -268,9 +275,9 @@ mod tests {
         assert_eq!((m.due, f.coins, m.load.len()), (32, 0, 2));
         m.step(1., Some(Station::Till.target()), &mut f);
         assert_eq!((m.due, f.coins), (0, 32));
-        m.step(0.3, Some(PADS[0]), &mut f);
+        m.step(0.3, Some(pads()[0]), &mut f);
         assert_eq!(m.paid[0], 0);
-        m.step(2., Some(PADS[0]), &mut f);
+        m.step(2., Some(pads()[0]), &mut f);
         assert_eq!(m.paid[0], 24);
         assert_eq!(f.coins, 8);
         assert!(m.load.contains(&Goods::Tomato));
@@ -282,13 +289,13 @@ mod tests {
         let mut f = Farm::default();
         f.coins = 7;
         m.step(0.5, Some(Station::Coop.target()), &mut f);
-        m.step(1., Some(PADS[0]), &mut f);
+        m.step(1., Some(pads()[0]), &mut f);
         let mut fresh: Market = serde_json::from_slice(&serde_json::to_vec(&m).unwrap()).unwrap();
         assert_eq!(fresh.load.len(), 5);
         assert_eq!(fresh.paid, [7, 0]);
         assert!(!fresh.open(0));
         f.coins = 20;
-        fresh.step(1., Some(PADS[0]), &mut f);
+        fresh.step(1., Some(pads()[0]), &mut f);
         assert_eq!(f.coins, 3);
         assert!(fresh.open(0));
         let state = fresh.load.clone();

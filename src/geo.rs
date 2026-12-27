@@ -36,6 +36,16 @@ pub fn rgb(c: u32) -> P {
     ]
 }
 impl Scene {
+    pub fn ground(&mut self) {
+        let [w, h, d, _] = crate::level::view().ground;
+        self.add(
+            SHADE,
+            [0., h, 0.],
+            Mat3::from_diagonal(Vec3::new(w, 1., d)),
+            0x91c44c,
+            -3.,
+        )
+    }
     pub fn clear(&mut self) {
         for batch in &mut self.sets {
             batch.clear()
@@ -61,9 +71,12 @@ impl Scene {
     pub fn cube(&mut self, p: P, s: P, c: u32) {
         self.add(BOX, p, Mat3::from_diagonal(s.into()), c, 0.)
     }
+    pub fn oriented(&mut self, p: P, basis: Mat3, c: u32) {
+        self.add(BOX, p, basis, c, 0.)
+    }
     pub fn rotated(&mut self, p: P, s: P, rx: f32, ry: f32, rz: f32, c: u32) {
         let m = Mat3::from_euler(EulerRot::XYZ, rx, ry, rz) * Mat3::from_diagonal(s.into());
-        self.add(BOX, p, m, c, 0.)
+        self.oriented(p, m, c)
     }
     pub fn tube(&mut self, from: P, to: P, r1: f32, r2: f32, c: u32) {
         let d = Vec3::from(to) - Vec3::from(from);
@@ -94,7 +107,7 @@ impl Scene {
     pub fn shade(&mut self, x: f32, z: f32, width: f32, depth: f32) {
         self.add(
             SHADE,
-            [x, 0.042, z],
+            [x, crate::level::view().ground[3], z],
             Mat3::from_diagonal(Vec3::new(width, 1., depth)),
             0x302b37,
             -1.,

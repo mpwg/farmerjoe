@@ -152,3 +152,19 @@ pub fn import() {
 pub fn poll() -> Option<String> {
     SERVICES.with_borrow_mut(|slot| slot.as_mut()?.imported.take())
 }
+
+pub fn asset(path: &str) -> anyhow::Result<Vec<u8>> {
+    use anyhow::Context as _;
+    let name = std::ffi::CString::new(path)?;
+    SERVICES.with_borrow(|slot| {
+        let manager = slot
+            .as_ref()
+            .context("Android ist nicht initialisiert")?
+            .app
+            .asset_manager();
+        let mut file = manager
+            .open(&name)
+            .with_context(|| format!("APK assets/{path} fehlt"))?;
+        Ok(file.buffer()?.to_vec())
+    })
+}

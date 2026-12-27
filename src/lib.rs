@@ -1,9 +1,12 @@
+mod assets;
+mod bazaar;
 mod camera;
 mod farm;
 mod game;
 mod geo;
 mod hud;
 mod icons;
+mod level;
 mod market;
 mod models;
 #[cfg(target_os = "android")]
@@ -13,6 +16,7 @@ mod platform;
 mod platform;
 mod play;
 mod render;
+mod replay;
 mod world;
 
 use glam::{Vec2, vec2};
@@ -58,34 +62,46 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     }
 }
 fn start(events: EventLoop<()>, dir: PathBuf) -> anyhow::Result<()> {
-    let mut app = App {
-        play: Play::new(dir)?,
-        window: None,
-        renderer: None,
-        scene: Default::default(),
-        cursor: Vec2::ZERO,
-        drag: None,
-        other: None,
-        keys: HashSet::new(),
-        last: Instant::now(),
-        next: Instant::now(),
-        focused: true,
-        frames: 0,
-        err: None,
-        capture: std::env::var("JOE_CAPTURE").ok(),
-    };
+    let run = std::env::var_os("JOE_REPLAY").is_some();
+    if run {
+        anyhow::ensure!(
+            std::env::var_os("JOE_SAVE").is_some()
+                && std::env::var_os("JOE_CAPTURE").is_some()
+                && (!dir.exists() || dir.read_dir()?.next().is_none()),
+            "Replay requires JOE_CAPTURE and an empty JOE_SAVE"
+        );
+    }
+    let mut app = App::new(Play::new(dir)?);
+    if run {
+        let seq = replay::Sequence::load()?;
+        app.capture_after = std::env::var("JOE_FRAME").map_or(Ok(seq.frames()), |s| s.parse())?;
+        app.replay = Some(seq);
+    }
     events.run_app(&mut app)?;
     if let Some(e) = app.err {
         return Err(e);
     }
     Ok(())
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pointer {
+    Touch(u64),
+    Left,
+    Right,
+}
+enum Gesture {
+    Tap(Panel, Option<Cmd>),
+    Stick,
+    Pan,
+    Pinch { other: Pointer, pos: Vec2 },
+    Ignore,
+}
+
 struct Drag {
-    id: u64,
+    id: Pointer,
     start: Vec2,
     pos: Vec2,
-    stick: bool,
-    moved: bool,
+    gesture: Gesture,
 }
 struct App {
     play: Play,
@@ -94,29 +110,62 @@ struct App {
     scene: geo::Scene,
     cursor: Vec2,
     drag: Option<Drag>,
-    other: Option<(u64, Vec2)>,
     keys: HashSet<KeyCode>,
     last: Instant,
     next: Instant,
     focused: bool,
     frames: u32,
+    capture_after: u32,
+    replay: Option<replay::Sequence>,
     capture: Option<String>,
     err: Option<anyhow::Error>,
 }
 impl App {
+    fn new(play: Play) -> Self {
+        Self {
+            play,
+            window: None,
+            renderer: None,
+            scene: Default::default(),
+            cursor: Vec2::ZERO,
+            drag: None,
+            keys: HashSet::new(),
+            last: Instant::now(),
+            next: Instant::now(),
+            focused: true,
+            frames: 0,
+            replay: None,
+            capture_after: if std::env::var_os("JOE_FULLSCREEN").is_some() {
+                80
+            } else {
+                5
+            },
+            err: None,
+            capture: std::env::var("JOE_CAPTURE").ok(),
+        }
+    }
     fn connect(&mut self, el: &ActiveEventLoop) -> anyhow::Result<()> {
         if self.renderer.is_some() {
             return Ok(());
         }
         let mut attrs = Window::default_attributes()
             .with_title("Farmer Joe’s")
-            .with_inner_size(LogicalSize::new(1152., 720.))
-            .with_min_inner_size(LogicalSize::new(740., 510.));
+            .with_inner_size(LogicalSize::new(
+                level::view().window.x,
+                level::view().window.y,
+            ))
+            .with_min_inner_size(LogicalSize::new(
+                level::view().minimum.x,
+                level::view().minimum.y,
+            ));
         if std::env::var_os("JOE_FULLSCREEN").is_some() {
             attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)))
         }
         if std::env::var_os("JOE_SMALL").is_some() {
-            attrs = attrs.with_inner_size(LogicalSize::new(808., 542.))
+            attrs = attrs.with_inner_size(LogicalSize::new(
+                level::view().small.x,
+                level::view().small.y,
+            ))
         }
         let window = match self.window.take() {
             Some(w) => w,
@@ -136,70 +185,116 @@ impl App {
         vec2(p.x as f32, p.y as f32) * self.play.cam.screen
             / vec2(size.width.max(1) as f32, size.height.max(1) as f32)
     }
-    fn touch(&mut self, id: u64, ph: TouchPhase, p: Vec2) {
-        let s = self.play.cam.screen;
+    fn release_stick(&mut self) {
+        self.play.origin = None;
+        self.play.stick = Vec2::ZERO;
+    }
+    fn zoom(&mut self, factor: f32, p: Vec2) {
+        if self.play.panel == Panel::World && factor != 1. {
+            self.play.tracking = false;
+            self.play.cam.zoom(factor, p);
+        }
+    }
+    fn touch(&mut self, id: Pointer, ph: TouchPhase, p: Vec2) {
         match ph {
             TouchPhase::Started => {
                 if let Some(d) = self.drag.as_mut() {
-                    if self.other.is_none() && !d.stick && self.play.panel == Panel::World {
-                        self.other = Some((id, p));
-                        d.moved = true
+                    if matches!((d.id, id), (Pointer::Touch(_), Pointer::Touch(_)))
+                        && d.id != id
+                        && !matches!(d.gesture, Gesture::Pinch { .. })
+                    {
+                        d.gesture = Gesture::Pinch { other: id, pos: p };
+                        self.release_stick();
                     }
                     return;
                 }
-                let stick = self.play.panel == Panel::World && p.distance(hud::stick(s)) < 87.;
+                let gesture = match id {
+                    Pointer::Right => Gesture::Pan,
+                    _ => Gesture::Tap(self.play.panel, self.play.hud.hit(p)),
+                };
                 self.drag = Some(Drag {
                     id,
                     start: p,
                     pos: p,
-                    moved: false,
-                    stick,
+                    gesture,
                 });
-                if stick {
-                    self.play.stick = ((p - hud::stick(s)) / 48.).clamp_length_max(1.)
-                }
             }
             TouchPhase::Moved => {
                 let Some(d) = self.drag.as_mut() else { return };
-                if let Some((id2, b)) = self.other.as_mut() {
-                    let old = d.pos.distance(*b);
-                    if *id2 == id {
-                        *b = p
-                    } else if d.id == id {
-                        d.pos = p
+                if let Gesture::Pinch { other, pos } = &mut d.gesture {
+                    let old_center = (d.pos + *pos) * 0.5;
+                    let old_span = d.pos.distance(*pos);
+                    if id == *other {
+                        *pos = p;
+                    } else if id == d.id {
+                        d.pos = p;
+                    } else {
+                        return;
                     }
-                    if old > 1. {
-                        self.play.cam.zoom(
-                            (old / d.pos.distance(*b).max(1.)).clamp(0.7, 1.4),
-                            (d.pos + *b) * 0.5,
-                        )
+                    let center = (d.pos + *pos) * 0.5;
+                    if self.play.panel == Panel::World && center != old_center {
+                        self.play.tracking = false;
+                        self.play.cam.shift(center - old_center);
+                        if old_span > 1. {
+                            let factor = old_span / d.pos.distance(*pos).max(1.);
+                            self.play.cam.zoom(factor.clamp(0.7, 1.4), center);
+                        }
                     }
-                } else if id == d.id {
-                    if p.distance(d.start) > 9. {
-                        d.moved = true
-                    }
-                    if d.stick {
-                        self.play.stick = ((p - hud::stick(s)) / 48.).clamp_length_max(1.)
-                    } else if d.moved && self.play.panel == Panel::World {
-                        self.play.cam.shift(p - d.pos)
-                    }
-                    d.pos = p
-                }
-            }
-            TouchPhase::Ended | TouchPhase::Cancelled => {
-                if self.other.is_some_and(|(key, _)| key == id) {
-                    self.other = None;
                     return;
                 }
-                if self.drag.as_ref().is_some_and(|d| d.id == id) {
-                    let d = self.drag.take().unwrap();
-                    self.other = None;
-                    self.play.stick = Vec2::ZERO;
-                    if ph == TouchPhase::Ended && !d.stick && !d.moved && p.distance(d.start) < 15.
-                    {
-                        self.play.tap(p);
-                        self.play.paint()
+                if d.id != id || d.pos == p {
+                    return;
+                }
+                if let Gesture::Tap(panel, cmd) = d.gesture
+                    && p.distance(d.start) > level::view().drag_threshold
+                {
+                    d.gesture = if panel == Panel::World && cmd.is_none() {
+                        Gesture::Stick
+                    } else {
+                        Gesture::Ignore
+                    };
+                }
+                if self.play.panel == Panel::World {
+                    match d.gesture {
+                        Gesture::Stick => {
+                            self.play.origin = Some(d.start);
+                            self.play.stick =
+                                ((p - d.start) / hud::stick_radius()).clamp_length_max(1.);
+                        }
+                        Gesture::Pan => {
+                            self.play.tracking = false;
+                            self.play.cam.shift(p - d.pos);
+                        }
+                        _ => {}
                     }
+                }
+                d.pos = p;
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                let Some(d) = self.drag.as_mut() else { return };
+                if let Gesture::Pinch { other, pos } = d.gesture {
+                    // The remaining finger can start another pinch, but never a tap or walk.
+                    if d.id == id {
+                        d.id = other;
+                        d.pos = pos;
+                    } else if other != id {
+                        return;
+                    }
+                    d.gesture = Gesture::Ignore;
+                    return;
+                }
+                if d.id != id {
+                    return;
+                }
+                let tap = ph == TouchPhase::Ended
+                    && p.distance(d.start) <= level::view().drag_threshold
+                    && matches!(d.gesture, Gesture::Tap(panel, cmd)
+                        if panel == self.play.panel && cmd == self.play.hud.hit(p));
+                self.drag = None;
+                self.release_stick();
+                if tap {
+                    self.play.tap(p);
+                    self.play.paint();
                 }
             }
         }
@@ -207,7 +302,7 @@ impl App {
     fn pause(&mut self) {
         self.keys.clear();
         self.drag = None;
-        self.other = None;
+        self.release_stick();
         self.play.interrupt();
         self.focused = false
     }
@@ -225,7 +320,9 @@ impl App {
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f32().min(0.1);
         self.last = now;
-        if self.focused {
+        if let Some(seq) = self.replay.as_mut() {
+            seq.advance(&mut self.play, self.frames, dt);
+        } else if self.focused {
             use KeyCode::*;
             let held = |a, b| f32::from(self.keys.contains(&a) || self.keys.contains(&b));
             self.play.tick(
@@ -242,8 +339,9 @@ impl App {
             &self.play.game,
             &self.play.motion,
             self.play.t,
+            &self.play.effects,
         );
-        let snap = if self.frames >= 4 {
+        let snap = if self.frames >= self.capture_after {
             self.capture.as_deref()
         } else {
             None
@@ -251,6 +349,9 @@ impl App {
         window.pre_present_notify();
         renderer.draw(self.play.cam, &self.scene, &self.play.hud.strokes, snap)?;
         if snap.is_some() {
+            if let Some(seq) = self.replay.as_mut() {
+                seq.report(&self.play)
+            }
             el.exit()
         }
         self.frames = self.frames.wrapping_add(1);
@@ -339,12 +440,8 @@ impl ApplicationHandler for App {
                                     Some(Fullscreen::Borderless(None))
                                 })
                             }
-                            Equal | NumpadAdd => {
-                                self.play.cam.zoom(0.85, self.play.cam.screen * 0.5)
-                            }
-                            Minus | NumpadSubtract => {
-                                self.play.cam.zoom(1.17, self.play.cam.screen * 0.5)
-                            }
+                            Equal | NumpadAdd => self.zoom(0.85, self.play.cam.screen * 0.5),
+                            Minus | NumpadSubtract => self.zoom(1.17, self.play.cam.screen * 0.5),
                             _ => {}
                         }
                     }
@@ -353,14 +450,22 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 let p = self.pt(position);
                 self.cursor = p;
-                self.touch(u64::MAX, TouchPhase::Moved, p)
+                if let Some(id @ (Pointer::Left | Pointer::Right)) =
+                    self.drag.as_ref().map(|d| d.id)
+                {
+                    self.touch(id, TouchPhase::Moved, p)
+                }
             }
             WindowEvent::MouseInput {
                 state,
-                button: MouseButton::Left,
+                button: button @ (MouseButton::Left | MouseButton::Right),
                 ..
             } => self.touch(
-                u64::MAX,
+                if button == MouseButton::Left {
+                    Pointer::Left
+                } else {
+                    Pointer::Right
+                },
                 if state == ElementState::Pressed {
                     TouchPhase::Started
                 } else {
@@ -368,18 +473,132 @@ impl ApplicationHandler for App {
                 },
                 self.cursor,
             ),
-            WindowEvent::MouseWheel { delta, .. } if self.play.panel == Panel::World => {
+            WindowEvent::MouseWheel { delta, .. } => {
                 let d = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 0.12,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 * 0.002,
                 };
-                self.play.cam.zoom((-d).exp(), self.cursor)
+                self.zoom((-d).exp(), self.cursor)
             }
-            WindowEvent::PinchGesture { delta, .. } if self.play.panel == Panel::World => {
-                self.play.cam.zoom((-delta as f32).exp(), self.cursor)
+            WindowEvent::PinchGesture { delta, .. } => {
+                self.zoom((-delta as f32).exp(), self.cursor)
             }
-            WindowEvent::Touch(t) => self.touch(t.id, t.phase, self.pt(t.location)),
+            WindowEvent::Touch(t) => self.touch(Pointer::Touch(t.id), t.phase, self.pt(t.location)),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+    use Pointer::{Left, Right, Touch};
+    use TouchPhase::{Cancelled, Ended, Moved, Started};
+
+    fn with_app(test: impl FnOnce(&mut App)) {
+        let dir = std::env::temp_dir().join(format!(
+            "joe-input-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let mut app = App::new(Play::new(dir.clone()).unwrap());
+        test(&mut app);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn drag_starts_at_press_point_and_never_taps_on_release() {
+        with_app(|app| {
+            let p = app.play.cam.project(assets::controls().swipe, 0.);
+            for id in [Touch(7), Left] {
+                app.touch(id, Started, p);
+                app.touch(id, Moved, p + Vec2::X * level::view().drag_threshold);
+                assert_eq!(app.play.origin, None);
+                app.touch(id, Moved, p + Vec2::X * hud::stick_radius() * 0.5);
+                assert_eq!(app.play.origin, Some(p));
+                assert_eq!(app.play.stick, Vec2::X * 0.5);
+                app.touch(id, Moved, p + -Vec2::Y * 2. * hud::stick_radius());
+                assert_eq!(app.play.stick, -Vec2::Y);
+                app.touch(id, Ended, p);
+                assert_eq!(app.play.origin, None);
+                assert_eq!(app.play.stick, Vec2::ZERO);
+                assert!(app.play.motion.path.is_empty());
+            }
+            app.touch(Left, Started, p);
+            app.touch(Left, Ended, p);
+            assert!(!app.play.motion.path.is_empty());
+        });
+    }
+
+    #[test]
+    fn pinch_preserves_midpoint_and_consumes_both_fingers() {
+        with_app(|app| {
+            for (first, last) in [(Touch(1), Touch(2)), (Touch(2), Touch(1))] {
+                let p = app.play.cam.screen * 0.5;
+                let anchor = app.play.cam.ground(p);
+                let width = app.play.cam.width;
+                app.touch(Touch(1), Started, p);
+                app.touch(Touch(1), Moved, p - Vec2::X * assets::controls().pinch[0]);
+                app.touch(Touch(2), Started, p + Vec2::X * assets::controls().pinch[0]);
+                assert_eq!(app.play.origin, None);
+                assert_eq!(app.play.stick, Vec2::ZERO);
+                app.touch(Touch(2), Moved, p + Vec2::X * assets::controls().pinch[1]);
+                assert!(!app.play.tracking);
+                assert!(app.play.cam.width < width);
+                assert!(
+                    app.play.cam.project(anchor, 0.).distance(
+                        p + Vec2::X
+                            * (assets::controls().pinch[1] - assets::controls().pinch[0])
+                            * 0.5
+                    ) < 0.001
+                );
+                app.touch(first, Ended, p);
+                app.touch(last, Moved, p + assets::controls().cancel);
+                assert_eq!(app.play.origin, None);
+                app.touch(last, Ended, p);
+                assert!(app.play.motion.path.is_empty());
+            }
+        });
+    }
+
+    #[test]
+    fn hud_drag_cancel_and_focus_loss_do_not_leave_movement() {
+        with_app(|app| {
+            let p = app.play.cam.screen * 0.5;
+            let button = assets::controls().button;
+            app.play.hud.buttons.push((
+                button,
+                Vec2::splat(assets::controls().button_size),
+                Cmd::Menu(Panel::Bag),
+            ));
+            app.touch(Left, Started, button);
+            app.touch(Left, Moved, p);
+            assert_eq!(app.play.origin, None);
+            app.touch(Left, Ended, button);
+            assert_eq!(app.play.panel, Panel::World);
+            let anchor = app.play.cam.ground(p);
+            app.touch(Right, Started, p);
+            app.touch(Right, Moved, p + Vec2::X * assets::controls().pan);
+            app.touch(Right, Ended, p);
+            assert!(!app.play.tracking);
+            assert!(
+                app.play
+                    .cam
+                    .project(anchor, 0.)
+                    .distance(p + Vec2::X * assets::controls().pan)
+                    < 0.001
+            );
+            app.touch(Touch(1), Started, p);
+            app.touch(Touch(1), Moved, p + Vec2::X * assets::controls().pan);
+            app.touch(Touch(1), Cancelled, p);
+            assert_eq!(app.play.origin, None);
+            assert_eq!(app.play.stick, Vec2::ZERO);
+            app.touch(Left, Started, p);
+            app.touch(Left, Moved, p + Vec2::X * assets::controls().pan);
+            app.pause();
+            assert!(app.drag.is_none());
+            assert_eq!(app.play.origin, None);
+            assert_eq!(app.play.stick, Vec2::ZERO);
+        });
     }
 }

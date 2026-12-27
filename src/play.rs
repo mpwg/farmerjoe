@@ -1,14 +1,17 @@
 use crate::{
+    bazaar::Transfer,
     camera::Camera,
     farm::{Action, Plot},
     game::*,
     hud::{self, Canvas, Cmd, Overlay, Panel},
     icons::Icon,
+    level::scene,
+    market::{Event, Station},
     platform,
 };
 use Icon::*;
 use chrono::{Datelike, Local};
-use glam::{Vec2, vec2};
+use glam::Vec2;
 use std::path::PathBuf;
 pub struct Play {
     pub game: Game,
@@ -18,6 +21,11 @@ pub struct Play {
     pub t: f32,
     pub stick: Vec2,
     pub panel: Panel,
+    pub origin: Option<Vec2>,
+    pub tracking: bool,
+    pub effects: Vec<Transfer>,
+    dirty: bool,
+    next_sound: f32,
     pub hud: Canvas,
     sound: bool,
     message: Option<(Icon, f32)>,
@@ -31,15 +39,28 @@ pub struct Play {
 }
 impl Play {
     pub fn new(dir: PathBuf) -> anyhow::Result<Self> {
+        crate::level::init()?;
+        crate::bazaar::init()?;
+        crate::world::init()?;
+        crate::hud::init()?;
+        crate::models::init()?;
         let (store, game) = Store::open(dir)?;
         let mut p = Self {
             game,
             cam: Camera::default(),
             store,
-            motion: Motion::default(),
+            motion: Motion {
+                yaw: scene().heading,
+                ..Motion::default()
+            },
             t: 0.,
             stick: Vec2::ZERO,
             panel: Panel::World,
+            origin: None,
+            tracking: true,
+            effects: Vec::new(),
+            dirty: false,
+            next_sound: 0.,
             hud: Canvas::default(),
             sound: true,
             message: None,
@@ -66,6 +87,7 @@ impl Play {
             self.message = Some((Cross, 1.3));
             return false;
         }
+        self.dirty = false;
         self.last_save = self.t;
         true
     }
@@ -94,6 +116,7 @@ impl Play {
                 sound: self.sound,
                 message: self.message,
                 stick: self.stick,
+                origin: self.origin,
                 pin: self.pin,
                 challenge: self.challenge,
                 farms: &self.farms,
@@ -106,6 +129,7 @@ impl Play {
     }
     pub fn interrupt(&mut self) {
         self.stick = Vec2::ZERO;
+        self.origin = None;
         if matches!(self.panel, Panel::Gate | Panel::Parent | Panel::Preview) {
             self.menu(Panel::Slots)
         }
@@ -116,6 +140,7 @@ impl Play {
         self.message = None;
         self.motion.stop();
         self.stick = Vec2::ZERO;
+        self.origin = None;
         match p {
             Panel::Slots => {
                 self.preview = None;
@@ -148,13 +173,47 @@ impl Play {
         }
     }
     fn follow(&mut self) {
-        let dv = Vec2::from(self.game.joe) - self.cam.center;
-        let edge = vec2(
-            self.cam.width * 0.26,
-            self.cam.screen.y / self.cam.scale() * 0.32,
-        );
-        self.cam.center += dv - dv.clamp(-edge, edge);
-        self.cam.constrain();
+        self.tracking = true;
+        self.cam.focus(self.game.joe.into(), 1.);
+    }
+    fn visit(&mut self, station: Station) {
+        self.motion.go(&self.game, None, station.target());
+    }
+    fn trade(&mut self, dt: f32) {
+        self.effects.retain_mut(|fx| {
+            fx.age += dt;
+            fx.age < crate::bazaar::duration()
+        });
+        let pos = self.game.joe.into();
+        let event = self.game.market.step(dt, Some(pos), &mut self.game.farm);
+        if event == Event::None {
+            return;
+        }
+        self.dirty = true;
+        let level = self.game.market.load.len();
+        if !self.motion.moving && matches!(event, Event::Sold(..) | Event::Collect(_)) {
+            self.motion.yaw = 0.;
+        }
+        let sound = match event {
+            Event::Sold(..) => 2,
+            Event::Built(_) => 1,
+            Event::Collect(_) => 2,
+            _ => 0,
+        };
+        if self.t >= self.next_sound || matches!(event, Event::Built(_)) {
+            self.chime(sound);
+            self.next_sound = self.t + 0.38;
+        }
+        if matches!(event, Event::Built(_)) {
+            self.voice("Schau, hier wächst schon etwas!");
+        }
+        self.effects.push(Transfer {
+            event,
+            age: 0.,
+            pos,
+            yaw: self.motion.yaw,
+            level,
+        });
     }
     pub fn tick(&mut self, dt: f32, dir: Vec2) {
         self.t += dt;
@@ -175,15 +234,22 @@ impl Play {
         if self.game.growth >= 1. && old_bloom < 1. {
             self.feedback(Butterfly)
         }
-        let s = self.motion.step(&mut self.game, dir + self.stick, dt);
+        let input = (dir + self.stick).clamp_length_max(1.);
+        let travel = Camera::direction(input).normalize_or_zero() * input.length();
+        let s = self.motion.step(&mut self.game, travel, dt);
         if self.motion.moving {
-            self.follow()
+            self.tracking = true;
         }
+        if self.tracking {
+            self.cam.focus(self.game.joe.into(), dt);
+        }
+        self.trade(dt);
         if let Some(s) = s {
             self.arrive(s);
             self.save();
         }
-        if self.game.waterfall != near || self.t - self.last_save > 6. {
+        if self.game.waterfall != near || self.t - self.last_save > if self.dirty { 1. } else { 6. }
+        {
             self.load_date();
             self.save();
         }
@@ -216,7 +282,7 @@ impl Play {
             S::House(3) => self.menu(Panel::Market),
             S::House(_) => self.menu(Panel::Bag),
             S::Cow => self.do_work(Action::Milk),
-            S::Hen => self.do_work(Action::Eggs),
+            S::Hen => (),
             S::Garden if !self.game.found => {
                 self.voice("Finde die blaue Sternblume am Wasserfall.");
                 self.feedback(Flower)
@@ -277,10 +343,15 @@ impl Play {
         if self.panel != Panel::World {
             return;
         }
+        if let Some(station) = self.game.station_at(self.cam, p) {
+            self.visit(station);
+            return;
+        }
         let pos = self.cam.ground(p);
         if self.game.found
             && !self.game.farm.staff[3]
-            && p.distance(self.cam.project(vec2(8.85, -2.45), 0.9)) < self.cam.scale() * 0.89
+            && p.distance(self.cam.project(lene(), scene().pick.lene[0]))
+                < self.cam.scale() * scene().pick.lene[1]
         {
             self.menu(Panel::Worker(3));
             return;
@@ -292,6 +363,7 @@ impl Play {
         }
     }
     fn enter_farm(&mut self, g: Game) {
+        self.effects.clear();
         self.game = g;
         self.menu(Panel::World);
         self.cam.center = Vec2::ZERO;
@@ -313,6 +385,7 @@ impl Play {
                 self.chime(0);
                 self.menu(p)
             }
+            Cmd::Visit(station) => self.visit(station),
             Do(a) => self.do_work(a),
             Go(spot) => {
                 self.menu(Panel::World);
@@ -320,17 +393,23 @@ impl Play {
             }
             Look(spot) => {
                 self.menu(Panel::World);
+                self.tracking = false;
                 self.cam.center = spot.pos();
                 self.cam.constrain()
             }
             Fast(away) => {
                 self.menu(Panel::World);
                 if away && !self.game.waterfall {
-                    self.motion.go(&self.game, Some(Spot::Flower), FLOWER);
+                    self.motion.go(&self.game, Some(Spot::Flower), flower());
                     return;
                 }
-                self.game.joe = if away { [8.91, -0.43] } else { [-0.4, 1.35] };
-                self.cam.center = if away { vec2(7.5, -0.8) } else { Vec2::ZERO };
+                self.game.joe = if away {
+                    scene().waterfall_arrival.into()
+                } else {
+                    Game::default().joe
+                };
+                self.effects.clear();
+                self.follow();
                 self.save();
                 self.chime(2)
             }
