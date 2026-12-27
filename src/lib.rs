@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")] mod platform;
+mod game;
 mod camera;
 mod farm;
 mod geo;
@@ -12,6 +14,7 @@ pub fn run() -> anyhow::Result<()> {
 #[unsafe(no_mangle)]
 fn android_main(app: winit::platform::android::activity::AndroidApp) {
     use winit::platform::android::EventLoopBuilderExtAndroid;
+    platform::init(app.clone());
     let dir = app.internal_data_path().expect("private storage");
     let events = winit::event_loop::EventLoop::builder()
         .with_android_app(app)
