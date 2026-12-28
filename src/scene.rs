@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! All lengths are world units unless they describe a fraction of a parent sprite.
 //! Positive Y points down, both on the ground and in physical window pixels.
+mod joe;
 mod paint;
+use self::joe::{Joe, JoeAnimation};
 use crate::{
     draw::{Canvas, Color},
     game::{Farm, Game},
@@ -61,7 +63,7 @@ pub struct Scene {
     shadow: Color,
     footprint: Vec2,
     walk: Walk,
-    joe: Vec2,
+    joe: Joe,
     worker: Vec2,
     buyer: Vec2,
     queue: [Vec2; 5],
@@ -83,21 +85,27 @@ pub struct Scene {
 }
 #[derive(Default)]
 pub struct Animation {
-    pub steps: f32,
+    joe: JoeAnimation,
     pub sales: Vec<Sale>,
     pub workers: Vec<[f32; 4]>,
     last: Vec<(u64, [Option<crate::game::Worker>; 4])>,
 }
 impl Animation {
     pub fn from_game(game: &Game) -> Self {
-        Self {
-            workers: vec![[0.; 4]; game.plots.len()],
-            last: game.plots.iter().map(|p| (p.sold, p.workers)).collect(),
-            ..Self::default()
-        }
+        let mut animation = Self::default();
+        animation.sync(game);
+        animation
     }
-    pub fn advance(&mut self, game: &Game, farm: &Farm, moved: bool, dt: f32) {
-        self.steps = if moved { self.steps + dt } else { 0. };
+    pub fn sync(&mut self, game: &Game) {
+        self.sales.clear();
+        self.workers = vec![[0.; 4]; game.plots.len()];
+        self.last = game.plots.iter().map(|p| (p.sold, p.workers)).collect();
+    }
+    pub fn stop_joe(&mut self) {
+        self.joe.stop();
+    }
+    pub fn advance(&mut self, game: &Game, farm: &Farm, scene: &Scene, delta: Vec2, dt: f32) {
+        self.joe.advance(&scene.joe, delta, farm.speed, dt);
         self.sales.retain_mut(|a| {
             a.age += dt;
             a.age < 1.6
@@ -155,7 +163,6 @@ impl Scene {
         );
         ensure!((0.0..1.0).contains(&self.stick_dead_zone), "Steuerung");
         for (name, v) in [
-            ("joe", self.joe),
             ("worker", self.worker),
             ("buyer", self.buyer),
             ("stand", self.stand),
@@ -186,6 +193,7 @@ impl Scene {
                 && positive(self.walk.sway),
             "Laufanimation"
         );
+        self.joe.validate(canvas)?;
         ensure!(
             positive(self.speech_lift)
                 && positive(self.supply_label)
@@ -210,8 +218,8 @@ impl Scene {
         }
         for id in [
             "grass", "sand", "fence", "sign", "shed", "well", "stand", "bare", "plowed", "moist",
-            "sprout", "shoots", "bucket", "seed", "coin", "hoe", "basket", "bag", "map", "joe",
-            "worker", "buyer1", "buyer2", "hat",
+            "sprout", "shoots", "bucket", "seed", "coin", "hoe", "basket", "bag", "map", "worker",
+            "buyer1", "buyer2", "hat",
         ] {
             ensure!(canvas.has(id), "Grafik {id} fehlt in art.json");
         }
@@ -250,6 +258,7 @@ impl Scene {
         farm: &Farm,
         camera: Camera,
         anim: &Animation,
+        blend: f32,
     ) {
         paint::View {
             c: canvas,
@@ -257,6 +266,6 @@ impl Scene {
             s: self,
             f: farm,
         }
-        .paint(game, anim)
+        .paint(game, anim, blend)
     }
 }

@@ -59,6 +59,89 @@ fn joystick_moves_and_stops_for_mouse_and_touch() {
     }
 }
 
+// Read the centers and horizontal orientation of the quads using a given atlas region.
+fn drawn_sprites(app: &mut App, id: &str) -> Vec<(Vec2, bool)> {
+    if !app.canvas.has(id) {
+        return Vec::new();
+    }
+    app.canvas.vertices.clear();
+    app.canvas.sprite(id, app.canvas.size * 0.5, Vec2::ONE);
+    let uv = app.canvas.vertices[0].uv;
+    app.draw()
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .filter(|quad| quad[0].uv == uv)
+        .map(|quad| {
+            let first = Vec2::from_array(quad[0].pos);
+            let last = Vec2::from_array(quad[2].pos);
+            (first.midpoint(last), quad[1].pos[0] < first.x)
+        })
+        .collect()
+}
+
+#[test]
+fn joe_faces_all_eight_directions_and_keeps_facing_after_release() {
+    let (_file, mut app) = session("joe-facing");
+    for (keys, body, mirrored) in [
+        (&[KeyS][..], "joe_torso_s", false),
+        (&[KeyS, KeyD][..], "joe_torso_se", false),
+        (&[KeyD][..], "joe_torso_e", false),
+        (&[KeyW, KeyD][..], "joe_torso_ne", false),
+        (&[KeyW][..], "joe_torso_n", false),
+        (&[KeyW, KeyA][..], "joe_torso_ne", true),
+        (&[KeyA][..], "joe_torso_e", true),
+        (&[KeyS, KeyA][..], "joe_torso_se", true),
+    ] {
+        for &key in keys {
+            app.key(key, true);
+        }
+        app.advance(4. * TICK);
+        let facing = |app: &mut App| drawn_sprites(app, body).first().map(|quad| quad.1);
+        assert_eq!(facing(&mut app), Some(mirrored), "{keys:?}");
+        for &key in keys {
+            app.key(key, false);
+        }
+        app.advance(0.25);
+        assert_eq!(facing(&mut app), Some(mirrored), "{keys:?}");
+    }
+    app.focus(false);
+    app.focus(true);
+    assert!(matches!(
+        drawn_sprites(&mut app, "joe_torso_se").as_slice(),
+        [(_, true)]
+    ));
+}
+
+#[test]
+fn joe_steps_and_settles_without_walking_against_a_fence() {
+    let (_file, mut app) = session("joe-gait");
+    let size = app.canvas.size;
+    let center = size * 0.5;
+    let down = center + Vec2::Y * app.hud.joystick_radius(size);
+    let idle = drawn_sprites(&mut app, "joe_boot");
+    assert_eq!(idle.len(), 2);
+    app.pointer(7, center, Started);
+    app.pointer(7, down, Moved);
+    app.advance(0.10);
+    let steps = drawn_sprites(&mut app, "joe_boot");
+    assert_ne!(steps[0].0 - idle[0].0, steps[1].0 - idle[1].0);
+    app.pointer(7, down, Ended);
+    app.advance(2. * TICK);
+    let settling = drawn_sprites(&mut app, "joe_boot");
+    assert_ne!(settling, idle);
+    app.advance(0.25);
+    assert_eq!(drawn_sprites(&mut app, "joe_boot"), idle);
+
+    let lot = app.save.game.current(&app.farm);
+    app.save.game.joe.y = app.farm.plots[lot].center.y + app.farm.size.y * 0.5;
+    app.key(KeyS, true);
+    let stopped = app.save.game.joe;
+    app.advance(0.25);
+    assert_eq!(app.save.game.joe, stopped);
+    assert_eq!(drawn_sprites(&mut app, "joe_boot"), idle);
+}
+
 #[test]
 fn joystick_pinch_keyboard_pause_and_focus() {
     let (path, mut app) = session("life");

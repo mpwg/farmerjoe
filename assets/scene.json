@@ -22,7 +22,27 @@
   "shadow": [41, 37, 11, 99],
   "footprint": [0.83,0.29],
   "walk": {"bobs_per_second": 3.4, "height": 0.065, "sway": 0.083},
-  "joe": [0.83,1.03],
+  "joe": {
+    "size": [0.83, 1.03],
+    "views": [
+      {"head":"joe_head_s",  "torso":"joe_torso_s",  "feet":[[-0.168,0.343],[0.168,0.343]], "shoulders":[[-0.30,0.005],[0.30,0.005]]},
+      {"head":"joe_head_se", "torso":"joe_torso_se", "feet":[[0.113,0.321],[-0.14,0.352]],  "shoulders":[[0.255,0.012],[-0.268,0.021]]},
+      {"head":"joe_head_e",  "torso":"joe_torso_e",  "feet":[[0.063,0.314],[-0.068,0.351]], "shoulders":[[0.116,0.005],[-0.109,0.021]]},
+      {"head":"joe_head_ne", "torso":"joe_torso_ne", "feet":[[0.14,0.319],[-0.112,0.351]],  "shoulders":[[0.24,0.010],[-0.255,0.018]]},
+      {"head":"joe_head_n",  "torso":"joe_torso_n",  "feet":[[-0.168,0.343],[0.168,0.343]], "shoulders":[[-0.30,0.012],[0.30,0.012]]}
+    ],
+    "head_at": [0, -0.216], "head_size": [1.01, 0.61],
+    "torso_at": [0, 0.117], "torso_size": [0.84, 0.48],
+    "leg": "joe_leg", "hip_at": [0.87, 0.248], "leg_width": 0.206,
+    "boot": "joe_boot", "boot_size": [0.27, 0.249], "ankle_lift": 0.061,
+    "arm": "joe_arm", "arm_size": [0.235, 0.321],
+    "carry_size": 0.62, "carry_offset": [0.081, 0.073],
+    "stride": 1.51, "stance": 0.54, "turn_margin": 0.09,
+    "start_seconds": 0.09, "stop_seconds": 0.14,
+    "step_reach": [0.29, 0.176], "step_lift": 0.089,
+    "arm_swing": 0.50, "bob": 0.038, "sway": 0.026,
+    "breath_seconds": 2.9, "breath_lift": 0.012
+  },
   "worker": [0.64,0.78],
   "buyer": [0.62,0.82],
   "queue": [[1.43,-0.05],[2.28,0.05],[3.13,-0.06],[2.71,1.37],[1.84,1.32]],

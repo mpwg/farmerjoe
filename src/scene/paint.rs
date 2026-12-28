@@ -16,7 +16,7 @@ pub(super) struct View<'a> {
     pub f: &'a Farm,
 }
 impl View<'_> {
-    pub fn paint(&mut self, game: &Game, anim: &Animation) {
+    pub fn paint(&mut self, game: &Game, anim: &Animation, blend: f32) {
         let s = self.s;
         let f = self.f;
         let cam = self.cam;
@@ -94,20 +94,14 @@ impl View<'_> {
                 }
             }
         }
-        self.person("joe", game.joe, s.joe, anim.steps);
         let item = match game.load {
             Load::Empty => None,
             Load::Water(_) => Some("bucket"),
             Load::Seeds(..) => Some("seed"),
             Load::Harvest(source, _) => Some(f.plots[source].id.as_str()),
         };
-        if let Some(id) = item {
-            self.sprite(
-                id,
-                game.joe + s.joe * vec2(0.43, 0.24),
-                Vec2::splat(s.joe.x * 0.72),
-            );
-        }
+        self.shadow(game.joe, s.joe.size);
+        s.joe.paint(self.c, cam, game.joe, &anim.joe, blend, item);
         for sale in &anim.sales {
             let at = sale.pos - Vec2::Y * s.stand.y * (0.5 + sale.age * 0.25);
             self.badge(

@@ -50,7 +50,7 @@ impl App {
     }
     fn resume(&mut self) -> Result<()> {
         let (seconds, income) = self.save.resume(&self.farm)?;
-        self.anim = Animation::from_game(&self.save.game);
+        self.anim.sync(&self.save.game);
         if seconds >= 30 || income > 0 {
             self.hud.welcome(seconds, income);
         }
@@ -82,7 +82,7 @@ impl App {
     fn stop(&mut self) {
         self.input = Input::default();
         self.accumulator = 0.;
-        self.anim.steps = 0.;
+        self.anim.stop_joe();
     }
     pub fn resize(&mut self, size: Vec2) {
         if size != self.canvas.size && size.min_element() > 0. && size.is_finite() {
@@ -167,14 +167,20 @@ impl App {
         let direction = self.input.direction();
         let target = (direction != Vec2::ZERO).then_some(prev + direction * f.speed * TICK);
         g.step(f, TICK, target);
-        self.anim.advance(g, f, g.joe != prev, TICK);
+        self.anim.advance(g, f, &self.scene, g.joe - prev, TICK);
     }
     pub fn draw(&mut self) -> &[Vertex] {
         let cam = self.camera();
         let c = &mut self.canvas;
         c.vertices.clear();
-        self.scene
-            .draw(c, &self.save.game, &self.farm, cam, &self.anim);
+        self.scene.draw(
+            c,
+            &self.save.game,
+            &self.farm,
+            cam,
+            &self.anim,
+            self.accumulator / TICK,
+        );
         if !self.hud.paused()
             && let Some(origin) = self.input.stick_origin
         {
