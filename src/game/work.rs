@@ -51,8 +51,7 @@ impl Field {
     // Players and helpers use the same material balance for every field.
     fn tend(&mut self, load: &mut Load, plot: usize, capacity: u32, growth: f32) {
         match (*self, *load) {
-            (Self::Empty, Load::Empty) => *self = Self::Plowed,
-            (Self::Plowed, Load::Seeds(source, n)) if source == plot => {
+            (Self::Empty | Self::Plowed, Load::Seeds(source, n)) if source == plot => {
                 *self = Self::Seeded(0);
                 *load = if n > 1 {
                     Load::Seeds(plot, n - 1)
@@ -88,7 +87,7 @@ impl Field {
     fn needs(self, job: usize) -> bool {
         matches!(
             (self, job),
-            (Self::Empty, 0) | (Self::Plowed, 1) | (Self::Seeded(_), 2) | (Self::Ripe, 3)
+            (Self::Empty | Self::Plowed, 0 | 1) | (Self::Seeded(_), 2) | (Self::Ripe, 3)
         )
     }
 }
@@ -142,7 +141,7 @@ impl Plot {
                 }
             } else if let Some((field, pos)) = nearest {
                 match (job, worker.load) {
-                    (1, Load::Empty) => {
+                    (0 | 1, Load::Empty) => {
                         if worker.walk(farm.seeds(plot), distance) {
                             worker.load = Load::Seeds(plot, capacity);
                         }

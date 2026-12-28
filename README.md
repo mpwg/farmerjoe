@@ -1,16 +1,15 @@
 # Farmer Joe
 
-Du bewirtschaftest einen kleinen Hof aus der Vogelperspektive. Joe bleibt in der Bildmitte. Sein Weg und seine Ladung bestimmen, welche Arbeiten er erledigt. Los geht es mit Weizen. Über **Land** kaufst du die benachbarten Grundstücke für Mais und Karotten.
+Du bewirtschaftest einen kleinen Hof aus der Vogelperspektive. Joe bleibt in der Bildmitte. Seine Position und seine Ladung bestimmen, welche Arbeiten er erledigt. Los geht es mit Weizen. Über **Land** kaufst du die benachbarten Grundstücke für Mais und Karotten.
 
 ## Der erste Verkauf
 
-Zieh einen Weg über die drei goldenen Weizenfelder und lass los. Joe läuft die Reihe ab. Klick danach auf den rot-weiß gestreiften Stand. Die beiden ersten Kunden kaufen zusammen drei Bündel für 15 Münzen.
+Lenke Joe mit dem Joystick über die drei goldenen Weizenfelder. Geh danach zum rot-weiß gestreiften Stand. Die beiden ersten Kunden kaufen zusammen drei Bündel für 15 Münzen.
 
 | Ziel | Was Joe macht |
 | --- | --- |
-| Freies Feld | Mit leeren Händen pflügen |
-| Lager mit rotem Dach | Saatgut für gepflügte Felder holen |
-| Gepflügtes Feld | Eine Portion Saatgut ausbringen |
+| Lager mit rotem Dach | Saatgut für freie Felder holen |
+| Freies Feld | Eine Portion Saatgut ausbringen |
 | Brunnen | Für besäte Felder bis zu 10 Liter Wasser holen |
 | Besätes Feld | Bis zu 4 Liter gießen. Bereits vorhandenes Wasser zählt mit |
 | Erntereife Pflanzen | Bündel bis zur Traggrenze aufnehmen |
@@ -25,23 +24,22 @@ An jedem Stand warten bis zu fünf Kunden. Die Sprechblasen zeigen, was noch feh
 | Eingabe | Aktion |
 | --- | --- |
 | WASD oder Pfeiltasten | Joe auf dem Mac direkt bewegen |
-| Mausklick oder antippen | Ein Ziel wählen |
-| Gedrückt ziehen und loslassen | Einen Weg zeichnen |
+| Auf der Spielfläche drücken und ziehen | Joystick erscheint am Berührungspunkt und bewegt Joe; beim Loslassen bleibt er stehen |
 | Mausrad, Trackpad, zwei Finger oder Plus und Minus | Zoomen |
 | Zahnrad, Esc oder Android-Zurück | Pause und Menü |
 | F11 auf dem Mac | Zwischen Fenster und Vollbild wechseln |
 
-Unter **Zahnrad → Steuerung** stehen Weg zeichnen, Ziel antippen und Joystick zur Auswahl. Beim Joystick lenkst du mit dem linken Daumen. Beim Loslassen bleibt Joe stehen. Die Anleitung öffnest du über die Anzeige deiner Ladung.
+Der Joystick erscheint auf der Spielfläche dort, wo du den Touchscreen berührst oder die Maus drückst. Die Anleitung öffnest du über die Anzeige deiner Ladung.
 
 ## Ausbau
 
-| Grundstück | Kaufpreis | Münzen pro Stück | Reifezeit ab 4 Litern | Verkäufe für die vier Berufe |
+| Grundstück | Kaufpreis | Münzen pro Stück | Reifezeit ab 4 Litern | Verkäufe für Säer / Bewässerer / Erntehelfer |
 | --- | ---: | ---: | ---: | --- |
-| Weizen | Start | 5 | 16 s | 10 / 25 / 50 / 100 |
-| Mais | 120 | 8 | 18 s | 20 / 40 / 70 / 125 |
-| Karotten | 240 | 12 | 12 s | 30 / 55 / 85 / 150 |
+| Weizen | Start | 5 | 16 s | 25 / 50 / 100 |
+| Mais | 120 | 8 | 18 s | 40 / 70 / 125 |
+| Karotten | 240 | 12 | 12 s | 55 / 85 / 150 |
 
-Unter **Personal** stellst du Pflüger, Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Über **Tragkraft** erhöhst du das Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Wasser bleibt bei zehn Litern.
+Unter **Personal** stellst du Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Über **Tragkraft** erhöhst du das Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Wasser bleibt bei zehn Litern.
 
 Die App speichert alle fünf Spielsekunden, nach Käufen, beim Wechsel in den Hintergrund und beim Beenden. Sie rechnet beim Fortsetzen höchstens zwei Stunden mit den tatsächlich eingestellten Mitarbeitern ab. Im Pausenmenü steht die Simulation still. Ein Neustart über **Neues Spiel** erfordert eine Bestätigung.
 

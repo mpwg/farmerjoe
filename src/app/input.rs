@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::App;
 use glam::Vec2;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use winit::{event::TouchPhase, keyboard::KeyCode};
 
 #[derive(Default, PartialEq)]
 enum Gesture {
     #[default]
     Idle,
-    Draw,
-    Tap,
     Stick,
     Pinch,
 }
 
 #[derive(Default)]
 pub(super) struct Input {
-    pub route: VecDeque<Vec2>,
-    pub sketch: VecDeque<Vec2>,
     pub stick: Vec2,
+    pub stick_origin: Option<Vec2>,
     keys: HashSet<KeyCode>,
     gesture: Gesture,
     touches: Vec<(u64, Vec2)>,
@@ -27,7 +24,7 @@ impl Input {
     pub fn cancel_pointer(&mut self) {
         self.gesture = Gesture::Idle;
         self.stick = Vec2::ZERO;
-        self.sketch.clear();
+        self.stick_origin = None;
         self.touches.clear();
     }
     pub fn direction(&self) -> Vec2 {
@@ -105,19 +102,13 @@ impl App {
                     self.apply(action);
                     return;
                 }
-                let (center, r) = self.hud.joystick(self.canvas.size);
-                self.input.gesture = match self.save.control {
-                    2 if pos.distance(center) <= r => Gesture::Stick,
-                    2 if id != u64::MAX => Gesture::Idle,
-                    1 => Gesture::Tap,
-                    _ => Gesture::Draw,
-                };
+                self.input.stick_origin = Some(pos);
+                self.input.gesture = Gesture::Stick;
             } else {
-                // A pinch cancels the tentative stroke only. A committed route
-                // stays in world space and continues under the moving camera.
+                // Pinching zooms and immediately stops joystick movement.
                 self.input.gesture = Gesture::Pinch;
                 self.input.stick = Vec2::ZERO;
-                self.input.sketch.clear();
+                self.input.stick_origin = None;
             }
             self.input.touches.push((id, pos));
         }
@@ -135,35 +126,17 @@ impl App {
                 }
             }
             Gesture::Stick => {
-                let (center, r) = self.hud.joystick(self.canvas.size);
+                let center = self.input.stick_origin.expect("stick has an origin");
+                let r = self.hud.joystick_radius(self.canvas.size);
                 let d = ((pos - center) / r).clamp_length_max(1.);
                 self.input.stick = if d.length() < self.scene.stick_dead_zone {
                     Vec2::ZERO
                 } else {
                     d
                 };
-            }
-            Gesture::Tap | Gesture::Draw => {
-                let at = self.camera().to_world(pos);
-                if self.input.gesture == Gesture::Tap {
-                    self.input.sketch.clear();
-                }
-                if let Some(i) = self.save.game.owned_at(&self.farm, at) {
-                    let at = self.scene.destination(&self.farm, i, at);
-                    let route = &mut self.input.sketch;
-                    if route
-                        .back()
-                        .is_none_or(|p| at.distance(*p) >= self.scene.route_spacing)
-                    {
-                        route.push_back(at);
-                    } else if phase == Ended {
-                        *route.back_mut().unwrap() = at;
-                    }
-                }
-                if phase == Ended {
-                    if !self.input.sketch.is_empty() {
-                        self.input.route = std::mem::take(&mut self.input.sketch);
-                    } else if self
+                if phase == Ended && d.length() < self.scene.stick_dead_zone {
+                    let at = self.camera().to_world(pos);
+                    if self
                         .save
                         .game
                         .plots

@@ -9,7 +9,6 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
-use std::collections::VecDeque;
 
 #[derive(Clone, Copy)]
 pub struct Camera {
@@ -50,8 +49,6 @@ pub struct Scene {
     viewport: Vec2,
     overview_margin: f32,
     closeup: f32,
-    pub route_spacing: f32,
-    route_dot: f32,
     pub stick_dead_zone: f32,
     grass_tile: f32,
     grass_tint: Color,
@@ -140,19 +137,6 @@ impl Scene {
         (center, bounds)
     }
 
-    pub fn destination(&self, f: &Farm, i: usize, at: Vec2) -> Vec2 {
-        for (pos, size, stock) in [
-            (f.seeds(i), self.shed, false),
-            (f.well(i), self.well, false),
-            (f.stand(i), self.stand, true),
-        ] {
-            let (badge, bounds) = self.station_badge(pos, size, stock);
-            if (at - badge).abs().cmple(bounds * 0.5).all() {
-                return pos;
-            }
-        }
-        at
-    }
     pub fn new(bytes: &[u8], farm: &Farm, canvas: &Canvas) -> Result<Self> {
         let scene: Self = serde_json::from_slice(bytes).context("scene.json")?;
         scene.validate(farm, canvas).context("scene.json")?;
@@ -169,12 +153,7 @@ impl Scene {
             self.overview_margin >= 1. && self.closeup >= 1. && valid(self.viewport),
             "Kamera"
         );
-        ensure!(
-            (0.0..1.0).contains(&self.stick_dead_zone)
-                && positive(self.route_spacing)
-                && positive(self.route_dot),
-            "Steuerung"
-        );
+        ensure!((0.0..1.0).contains(&self.stick_dead_zone), "Steuerung");
         for (name, v) in [
             ("joe", self.joe),
             ("worker", self.worker),
@@ -270,7 +249,6 @@ impl Scene {
         game: &Game,
         farm: &Farm,
         camera: Camera,
-        path: &VecDeque<Vec2>,
         anim: &Animation,
     ) {
         paint::View {
@@ -279,6 +257,6 @@ impl Scene {
             s: self,
             f: farm,
         }
-        .paint(game, path, anim)
+        .paint(game, anim)
     }
 }

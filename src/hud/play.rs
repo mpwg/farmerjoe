@@ -5,7 +5,7 @@ use crate::game::{Farm, Field, Game, LITRES, Load, WATER};
 use glam::Vec2;
 
 impl Painter<'_> {
-    pub fn play(&mut self, game: &Game, farm: &Farm, control: u8, notice: Option<&str>) {
+    pub fn play(&mut self, game: &Game, farm: &Farm, _control: u8, notice: Option<&str>) {
         let l = self.style;
         let p = &l.play;
         let safe = self.screen.inset(l.margin);
@@ -28,7 +28,7 @@ impl Painter<'_> {
         self.hit(crop, Target::Open(Page::Staff(current)));
         self.icon(&lot.id, crop.left(p.top).inset((p.top - p.icon) * 0.5));
         let info = crop.right(p.plot - p.top).left(p.plot - p.top - l.inset);
-        let next = lot.unlock.iter().copied().find(|&n| n > plot.sold);
+        let next = lot.unlock.iter().skip(1).copied().find(|&n| n > plot.sold);
         let sold = match next {
             Some(n) => format!("{} / {n} verkauft", plot.sold),
             None => format!("{} verkauft", plot.sold),
@@ -71,7 +71,10 @@ impl Painter<'_> {
                 .shift(Vec2::X * (i as f32 * stride));
             let ready = page == Page::Staff(current)
                 && plot.workers.iter().enumerate().any(|(job, worker)| {
-                    worker.is_none() && plot.sold >= lot.unlock[job] && game.money >= lot.wages[job]
+                    job != 0
+                        && worker.is_none()
+                        && plot.sold >= lot.unlock[job]
+                        && game.money >= lot.wages[job]
                 });
             self.card(area, if ready { BUTTER } else { CREAM });
             self.hit(area, Target::Open(page));
@@ -81,14 +84,14 @@ impl Painter<'_> {
         }
 
         // On tall screens the instruction sits just above the three shortcuts.
-        let left = if control == 2 { p.joystick } else { safe.pos.x };
+        let left = safe.pos.x;
         let mut hint = Bounds::new(Vec2::new(left, safe.bottom(p.hint.y).pos.y), p.hint);
         if left + p.hint.x + l.gap > strip.pos.x {
             hint.pos.y = strip.pos.y - p.hint.y - l.gap;
             hint.size.x = p.hint.x.min(safe.pos.x + safe.size.x - left);
             hint.pos.x = safe.pos.x + safe.size.x - hint.size.x;
         }
-        let (icon, title, detail) = instruction(game, farm, current, control);
+        let (icon, title, detail) = instruction(game, farm, current);
         self.card(hint, CREAM);
         self.hit(hint, Target::Open(Page::Help { from_pause: false }));
         let body = hint.inset(l.inset);
@@ -103,12 +106,7 @@ impl Painter<'_> {
     }
 }
 
-fn instruction<'a>(
-    game: &Game,
-    farm: &'a Farm,
-    current: usize,
-    control: u8,
-) -> (&'a str, String, String) {
+fn instruction<'a>(game: &Game, farm: &'a Farm, current: usize) -> (&'a str, String, String) {
     let capacity = game.capacity(farm);
     let fields = &game.plots[current].fields;
     let ripe = fields.contains(&Field::Ripe);
@@ -127,7 +125,7 @@ fn instruction<'a>(
         Load::Seeds(_, n) => (
             "seed",
             format!("Saatgut   {n}/{capacity}"),
-            "Lauf über die gepflügten Felder.".into(),
+            "Lauf mit Saatgut über freie Felder.".into(),
         ),
         Load::Water(n) => (
             "bucket",
@@ -136,20 +134,14 @@ fn instruction<'a>(
         ),
         Load::Empty => {
             let (icon, line) = if ripe {
-                (
-                    "basket",
-                    match control {
-                        0 => "Zeichne den Weg zu reifen Pflanzen.",
-                        1 => "Tippe eine reife Pflanze zum Ernten an.",
-                        _ => "Lenke Joe zu den reifen Pflanzen.",
-                    },
-                )
+                ("basket", "Lenke Joe zu den reifen Pflanzen.")
             } else if fields.iter().any(|f| matches!(f, Field::Seeded(_))) {
                 ("bucket", "Hol Wasser am Brunnen links.")
-            } else if fields.contains(&Field::Plowed) {
+            } else if fields
+                .iter()
+                .any(|f| matches!(f, Field::Empty | Field::Plowed))
+            {
                 ("seed", "Hol Saatgut am Lager links oben.")
-            } else if fields.contains(&Field::Empty) {
-                ("hoe", "Lauf zum Pflügen über leere Felder.")
             } else {
                 (
                     farm.plots[current].id.as_str(),

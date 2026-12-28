@@ -173,6 +173,7 @@ impl Game {
         };
         let lot = &farm.plots[plot];
         if !state.owned
+            || job == 0
             || job >= state.workers.len()
             || state.workers[job].is_some()
             || state.sold < lot.unlock[job]
@@ -374,7 +375,9 @@ impl Load {
         let works_as = |role| job.is_none_or(|j| j == role);
         match self {
             Self::Empty => true,
-            Self::Seeds(i, n) => works_as(1) && i == plot && (1..=capacity).contains(&n),
+            Self::Seeds(i, n) => {
+                (works_as(0) || works_as(1)) && i == plot && (1..=capacity).contains(&n)
+            }
             Self::Water(n) => works_as(2) && (1..=WATER).contains(&n),
             Self::Harvest(i, n) => works_as(3) && i == plot && (1..=capacity).contains(&n),
         }

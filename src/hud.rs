@@ -16,7 +16,6 @@ use layout::{Bounds, Layout, Painter};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Zoom(f32),
-    Control(u8),
     Restart,
     Hire(usize, usize),
     Upgrade,
@@ -144,16 +143,12 @@ impl Hud {
 }
 
 impl Hud {
-    pub fn joystick(&self, size: Vec2) -> (Vec2, f32) {
+    pub fn joystick_radius(&self, size: Vec2) -> f32 {
         let scale = (size / self.layout.viewport).min_element();
-        let inset = scale * self.layout.play.joystick * 0.5;
-        (
-            Vec2::new(inset, size.y - inset),
-            inset - self.layout.margin * scale,
-        )
+        scale * (self.layout.play.joystick * 0.5 - self.layout.margin)
     }
-    pub fn draw_stick(&self, canvas: &mut Canvas, deflection: Vec2) {
-        let (p, r) = self.joystick(canvas.size);
+    pub fn draw_stick(&self, canvas: &mut Canvas, p: Vec2, deflection: Vec2) {
+        let r = self.joystick_radius(canvas.size);
         let rim = Vec2::splat(2. * r);
         canvas.disk(p, rim, [76, 49, 21, 145]);
         canvas.disk(p, rim * 0.94, [255, 246, 214, 124]);

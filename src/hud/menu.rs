@@ -30,7 +30,7 @@ fn money(amount: u64) -> String {
 }
 
 impl Painter<'_> {
-    pub fn menu(&mut self, page: Page, game: &Game, farm: &Farm, control: u8) {
+    pub fn menu(&mut self, page: Page, game: &Game, farm: &Farm, _control: u8) {
         self.rect(self.screen, 0.0, [40, 35, 18, 138]);
         match page {
             Page::Play => unreachable!(),
@@ -76,7 +76,7 @@ impl Painter<'_> {
                 );
                 self.button(rows.at(1), "Abbrechen", BUTTER, Target::Back);
             }
-            Page::Controls => self.controls(control),
+            Page::Controls => self.controls(),
             Page::Help { .. } => self.help(),
             Page::Capacity => self.capacity(game, farm),
             Page::Staff(i) => self.staff(i, game, farm),
@@ -107,44 +107,24 @@ impl Painter<'_> {
         }
     }
 
-    fn controls(&mut self, control: u8) {
-        let options = [
-            ("Weg zeichnen", "Zieh eine Linie, der Joe folgen soll."),
-            ("Ziel antippen", "Tippe dorthin, wo Joe hinlaufen soll."),
-            ("Joystick", "Zieh den Knopf links unten."),
-        ];
-        let rows = self.panel(
-            "gear",
-            "Steuerung",
-            "Wie möchtest du Joe bewegen?",
-            options.len() + 1,
+    fn controls(&mut self) {
+        let rows = self.panel("gear", "Steuerung", "So bewegst du Joe.", 2);
+        self.summary(
+            rows.at(0),
+            "hat",
+            "Joystick",
+            "Berühre die Spielfläche und zieh in eine Richtung.",
         );
-        for (i, (title, line)) in options.into_iter().enumerate() {
-            let mode = i as u8;
-            let label = if mode == control {
-                Badge::Selected("Aktiv")
-            } else {
-                Badge::Text("Wählen")
-            };
-            self.entry(
-                rows.at(i),
-                "",
-                title,
-                line,
-                label,
-                Target::Apply(Action::Control(mode)),
-            );
-        }
         #[cfg(target_os = "android")]
         self.summary(
-            rows.at(options.len()),
+            rows.at(1),
             "map",
             "Zoom",
             "Zieh zwei Finger auseinander oder zusammen.",
         );
         #[cfg(not(target_os = "android"))]
         self.summary(
-            rows.at(options.len()),
+            rows.at(1),
             "map",
             "WASD oder Pfeiltasten zum Laufen",
             "Zoom mit Mausrad oder +/− · F11 für Vollbild",
@@ -165,14 +145,9 @@ impl Painter<'_> {
                 "Bring die Ernte zum Stand rechts oben.",
             ),
             (
-                "hoe",
-                "Pflügen",
-                "Lauf mit freien Händen über leere Felder.",
-            ),
-            (
                 "seed",
                 "Säen",
-                "Hol Saatgut links oben und geh aufs gepflügte Feld.",
+                "Hol Saatgut links oben und geh auf ein leeres Feld.",
             ),
             ("bucket", "Gießen", &water),
         ];
@@ -227,7 +202,7 @@ impl Painter<'_> {
             "worker",
             "Personal",
             &money(game.money),
-            farm.jobs.len() + 1,
+            farm.jobs.len() + usize::from(plot.workers[0].is_some()),
         );
         let sold = format!("{} Stück verkauft", plot.sold);
         let next = (i + 1..game.plots.len())
@@ -246,9 +221,15 @@ impl Painter<'_> {
             self.summary(rows.at(0), &lot.id, &lot.name, &sold);
         }
 
-        let icons = ["hoe", "seed", "bucket", "basket"];
-        for (j, name) in farm.jobs.iter().enumerate() {
-            let row = rows.at(j + 1);
+        let icons = ["seed", "seed", "bucket", "basket"];
+        for (row_index, (j, name)) in farm
+            .jobs
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != 0 || plot.workers[0].is_some())
+            .enumerate()
+        {
+            let row = rows.at(row_index + 1);
             if plot.workers[j].is_some() {
                 self.entry(
                     row,

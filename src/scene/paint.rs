@@ -16,7 +16,7 @@ pub(super) struct View<'a> {
     pub f: &'a Farm,
 }
 impl View<'_> {
-    pub fn paint(&mut self, game: &Game, path: &VecDeque<Vec2>, anim: &Animation) {
+    pub fn paint(&mut self, game: &Game, anim: &Animation) {
         let s = self.s;
         let f = self.f;
         let cam = self.cam;
@@ -94,7 +94,6 @@ impl View<'_> {
                 }
             }
         }
-        self.trail(game.joe, path);
         self.person("joe", game.joe, s.joe, anim.steps);
         let item = match game.load {
             Load::Empty => None,
@@ -341,30 +340,6 @@ impl View<'_> {
                     );
                 }
                 _ => {}
-            }
-        }
-    }
-    fn trail(&mut self, mut prev: Vec2, path: &VecDeque<Vec2>) {
-        let r = self.s.route_dot;
-        let mut rest = r;
-        for &next in path {
-            let dist = prev.distance(next);
-            let dir = (next - prev).normalize_or_zero();
-            while rest < dist {
-                let p = self.cam.to_screen(prev + dir * rest);
-                let d = Vec2::splat(self.cam.unit * r);
-                self.c.disk(p, d * 1.75, INK);
-                self.c.disk(p, d * 1.2, CREAM);
-                rest += r * 3.;
-            }
-            rest -= dist;
-            prev = next;
-        }
-        if let Some(&goal) = path.back() {
-            let p = self.cam.to_screen(goal);
-            let d = Vec2::splat(self.cam.unit * r);
-            for (scale, color) in [(4.8, INK), (4., CREAM), (2.4, [240, 134, 41, 255])] {
-                self.c.disk(p, d * scale, color);
             }
         }
     }

@@ -120,13 +120,6 @@ fn pause_confirmation_and_controls_consume_one_press() {
     hud.back();
     assert_eq!(hud.page, Page::Pause);
     click(&mut hud, Target::Open(Page::Controls));
-    for mode in 0..3 {
-        let change = Action::Control(mode);
-        assert_eq!(click(&mut hud, Target::Apply(change)), Some(change));
-        assert!(!hud.paused());
-        hud.pause();
-        click(&mut hud, Target::Open(Page::Controls));
-    }
     hud.back();
     click(&mut hud, Target::Open(Page::Confirm));
     assert_eq!(
@@ -177,7 +170,7 @@ fn sales_money_and_ownership_gate_purchases() {
             farm.levels[game.level + 1].price,
         ),
         (Page::Land(0), Action::Buy(next), farm.plots[next].price),
-        (Page::Staff(i), Action::Hire(i, 0), farm.plots[i].wages[0]),
+        (Page::Staff(i), Action::Hire(i, 1), farm.plots[i].wages[1]),
     ];
     for (page, action, cost) in cases {
         hud.open(page);
@@ -191,7 +184,7 @@ fn sales_money_and_ownership_gate_purchases() {
         game.money = cost;
         if page == Page::Staff(i) {
             assert!(!enabled(&mut hud, &game));
-            game.plots[i].sold = farm.plots[i].unlock[0];
+            game.plots[i].sold = farm.plots[i].unlock[1];
         }
         assert!(enabled(&mut hud, &game));
         let at = button(&hud, target).center();

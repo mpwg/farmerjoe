@@ -91,12 +91,8 @@ impl App {
             self.save.zoom = self.scene.clamp_zoom(&self.farm, size, self.save.zoom);
             // Recompute button bounds before the next input, even without a redraw.
             self.canvas.vertices.clear();
-            self.hud.draw(
-                &mut self.canvas,
-                &self.save.game,
-                &self.farm,
-                self.save.control,
-            );
+            self.hud
+                .draw(&mut self.canvas, &self.save.game, &self.farm, 2);
         }
     }
     fn camera(&self) -> Camera {
@@ -116,7 +112,6 @@ impl App {
         match action {
             Action::None => return,
             Action::Zoom(factor) => return self.zoom(factor),
-            Action::Control(mode) => self.save.control = mode,
             Action::Restart => {
                 *g = Game::new(f);
                 self.anim = Animation::from_game(g);
@@ -170,34 +165,22 @@ impl App {
         let f = &self.farm;
         let prev = g.joe;
         let direction = self.input.direction();
-        let target = if direction != Vec2::ZERO {
-            self.input.route.clear();
-            Some(prev + direction * f.speed * TICK)
-        } else {
-            self.input.route.front().and_then(|&p| g.waypoint(f, p))
-        };
+        let target = (direction != Vec2::ZERO).then_some(prev + direction * f.speed * TICK);
         g.step(f, TICK, target);
-        if self.input.route.front() == Some(&g.joe) {
-            self.input.route.pop_front();
-        }
         self.anim.advance(g, f, g.joe != prev, TICK);
     }
     pub fn draw(&mut self) -> &[Vertex] {
         let cam = self.camera();
         let c = &mut self.canvas;
         c.vertices.clear();
-        let path = if self.input.sketch.is_empty() {
-            &self.input.route
-        } else {
-            &self.input.sketch
-        };
         self.scene
-            .draw(c, &self.save.game, &self.farm, cam, path, &self.anim);
-        if self.save.control == 2 && !self.hud.paused() {
-            self.hud.draw_stick(c, self.input.stick);
+            .draw(c, &self.save.game, &self.farm, cam, &self.anim);
+        if !self.hud.paused()
+            && let Some(origin) = self.input.stick_origin
+        {
+            self.hud.draw_stick(c, origin, self.input.stick);
         }
-        self.hud
-            .draw(c, &self.save.game, &self.farm, self.save.control);
+        self.hud.draw(c, &self.save.game, &self.farm, 2);
         &c.vertices
     }
 }

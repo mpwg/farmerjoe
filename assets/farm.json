@@ -25,7 +25,7 @@
     {"price": 100, "capacity": 8},
     {"price": 250, "capacity": 10}
   ],
-  "jobs": ["Pflüger", "Säer", "Bewässerer", "Erntehelfer"],
+  "jobs": ["Säer (zusätzlich)", "Säer", "Bewässerer", "Erntehelfer"],
   "plots": [
     {
       "id": "wheat", "name": "Weizen", "center": [0, 0],

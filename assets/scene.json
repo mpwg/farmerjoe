@@ -4,8 +4,6 @@
   "viewport": [13.2, 8.3],
   "overview_margin": 1.33,
   "closeup": 2.3,
-  "route_spacing": 0.095,
-  "route_dot": 0.078,
   "stick_dead_zone": 0.12,
   "grass_tile": 9,
   "grass_tint": [205, 250, 229, 255],

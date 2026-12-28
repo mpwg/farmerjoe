@@ -23,7 +23,7 @@ fn staff(game: &mut Game, farm: &Farm, index: usize) {
     let lot = &farm.plots[index];
     game.plots[index].sold = *lot.unlock.last().unwrap();
     game.money += lot.wages.iter().sum::<u64>();
-    for job in 0..farm.jobs.len() {
+    for job in 1..farm.jobs.len() {
         assert!(game.hire(farm, index, job));
     }
 }
@@ -65,7 +65,7 @@ fn from_bare_soil_to_ripe_crop_with_a_partial_watering_and_a_refill() {
     walk(&mut game, &farm, first.with_y(farm.spawn.y));
     walk(&mut game, &farm, first);
     walk(&mut game, &farm, third);
-    assert_eq!(game.plots[p].fields[..3], [Field::Plowed; 3]);
+    assert_eq!(game.plots[p].fields[..3], [Field::Empty; 3]);
     walk(&mut game, &farm, farm.seeds(p));
     assert_eq!(game.load, Load::Seeds(p, game.capacity(&farm)));
     walk(&mut game, &farm, first);
@@ -183,20 +183,20 @@ fn hiring_requires_local_progress_and_payment_and_the_worker_stays_local() {
     game.money = farm.plots[1].price;
     assert!(game.buy(&farm, 1));
     let lot = &farm.plots[p];
-    game.money = lot.wages[0];
-    assert!(!game.hire(&farm, p, 0));
-    game.plots[p].sold = lot.unlock[0];
+    game.money = lot.wages[1];
+    assert!(!game.hire(&farm, p, 1));
+    game.plots[p].sold = lot.unlock[1];
     game.money -= 1;
-    assert!(!game.hire(&farm, p, 0));
+    assert!(!game.hire(&farm, p, 1));
     game.money += 1;
-    assert!(game.hire(&farm, p, 0));
+    assert!(game.hire(&farm, p, 1));
     assert_eq!(game.money, 0);
-    game.money = farm.plots[1].wages[0];
-    assert!(!game.hire(&farm, p, 0));
-    assert!(!game.hire(&farm, 1, 0));
-    let worker = game.plots[p].workers[0].unwrap();
+    game.money = farm.plots[1].wages[1];
+    assert!(!game.hire(&farm, p, 1));
+    assert!(!game.hire(&farm, 1, 1));
+    let worker = game.plots[p].workers[1].unwrap();
     game.step(&farm, 0.1, None);
-    assert_ne!(worker.pos, game.plots[p].workers[0].unwrap().pos);
+    assert_ne!(worker.pos, game.plots[p].workers[1].unwrap().pos);
     game.offline(&farm, 60);
     assert!(!game.plots[p].fields.contains(&Field::Empty));
     assert!(game.plots[1].fields.iter().all(|f| *f == Field::Empty));
@@ -373,4 +373,30 @@ fn returning_after_the_last_helper_watering_leaves_hands_free() {
     let mut game = last_watering(&farm);
     game.offline(&farm, 1);
     assert_eq!(game.load, Load::Empty);
+}
+
+#[test]
+fn old_plowed_fields_and_hired_workers_remain_usable() {
+    let farm = farm();
+    let mut game = Game::new(&farm);
+    let p = farm.start();
+    game.plots[p].fields.fill(Field::Plowed);
+    game.plots[p].fields[0] = Field::Empty;
+    game.plots[p].sold = farm.plots[p].unlock[0];
+    game.money = farm.plots[p].wages[0];
+    assert!(!game.hire(&farm, p, 0));
+    // Saves from earlier releases can contain a worker in the former role.
+    game.plots[p].workers[0] = Some(Worker {
+        pos: farm.seeds(p),
+        load: Load::Empty,
+    });
+    game.validate(&farm).unwrap();
+    game.offline(&farm, 60);
+    assert!(
+        game.plots[p]
+            .fields
+            .iter()
+            .all(|field| matches!(field, Field::Seeded(0)))
+    );
+    game.validate(&farm).unwrap();
 }
