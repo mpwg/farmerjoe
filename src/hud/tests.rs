@@ -120,7 +120,17 @@ fn pause_confirmation_and_controls_consume_one_press() {
     hud.back();
     assert_eq!(hud.page, Page::Pause);
     click(&mut hud, Target::Open(Page::Controls));
-    hud.back();
+    assert_eq!(
+        click(&mut hud, Target::Apply(Action::Control(0))),
+        Some(Action::Control(0))
+    );
+    hud.pause();
+    click(&mut hud, Target::Open(Page::Controls));
+    assert_eq!(
+        click(&mut hud, Target::Apply(Action::Control(2))),
+        Some(Action::Control(2))
+    );
+    hud.pause();
     click(&mut hud, Target::Open(Page::Confirm));
     assert_eq!(
         click(&mut hud, Target::Apply(Action::Restart)),

@@ -30,7 +30,7 @@ fn money(amount: u64) -> String {
 }
 
 impl Painter<'_> {
-    pub fn menu(&mut self, page: Page, game: &Game, farm: &Farm, _control: u8) {
+    pub fn menu(&mut self, page: Page, game: &Game, farm: &Farm, control: u8) {
         self.rect(self.screen, 0.0, [40, 35, 18, 138]);
         match page {
             Page::Play => unreachable!(),
@@ -76,7 +76,7 @@ impl Painter<'_> {
                 );
                 self.button(rows.at(1), "Abbrechen", BUTTER, Target::Back);
             }
-            Page::Controls => self.controls(),
+            Page::Controls => self.controls(control),
             Page::Help { .. } => self.help(),
             Page::Capacity => self.capacity(game, farm),
             Page::Staff(i) => self.staff(i, game, farm),
@@ -107,24 +107,41 @@ impl Painter<'_> {
         }
     }
 
-    fn controls(&mut self) {
-        let rows = self.panel("gear", "Steuerung", "So bewegst du Joe.", 2);
-        self.summary(
-            rows.at(0),
-            "hat",
-            "Joystick",
-            "Berühre die Spielfläche und zieh in eine Richtung.",
-        );
+    fn controls(&mut self, control: u8) {
+        let rows = self.panel("gear", "Steuerung", "Wie möchtest du Joe bewegen?", 3);
+        for (row, mode, title, detail) in [
+            (
+                0,
+                2,
+                "Joystick",
+                "Berühre die Spielfläche und zieh in eine Richtung.",
+            ),
+            (1, 0, "Weg zeichnen", "Zeichne einen Weg und lass los."),
+        ] {
+            let badge = if mode == control {
+                Badge::Selected("Aktiv")
+            } else {
+                Badge::Text("Wählen")
+            };
+            self.entry(
+                rows.at(row),
+                "",
+                title,
+                detail,
+                badge,
+                Target::Apply(Action::Control(mode)),
+            );
+        }
         #[cfg(target_os = "android")]
         self.summary(
-            rows.at(1),
+            rows.at(2),
             "map",
             "Zoom",
             "Zieh zwei Finger auseinander oder zusammen.",
         );
         #[cfg(not(target_os = "android"))]
         self.summary(
-            rows.at(1),
+            rows.at(2),
             "map",
             "WASD oder Pfeiltasten zum Laufen",
             "Zoom mit Mausrad oder +/− · F11 für Vollbild",

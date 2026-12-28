@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::{Farm, Field, Game, MAX_OFFLINE};
 
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +38,7 @@ impl Save {
                     saved_at_ms: now_ms()?,
                     game: Game::new(farm),
                     zoom: 1.0,
-                    control: 0,
+                    control: 2,
                     path,
                 });
             }
@@ -56,6 +56,16 @@ impl Save {
                     *remaining *= 3.0;
                 }
             }
+            save.version = 3;
+        }
+        if save.version == 3 {
+            ensure!(
+                save.control <= 2,
+                "{}: Ungültiger Steuerungsmodus",
+                save.path.display()
+            );
+            // Older versions ignored this setting and always used the joystick.
+            save.control = 2;
             save.version = VERSION;
         }
         save.check_settings()?;
@@ -73,7 +83,7 @@ impl Save {
             self.version
         );
         ensure!(
-            self.zoom.is_finite() && self.zoom > 0.0 && self.control <= 2,
+            self.zoom.is_finite() && self.zoom > 0.0 && matches!(self.control, 0 | 2),
             "{}: Ungültiger Zoom oder Steuerungsmodus",
             self.path.display()
         );
@@ -188,7 +198,7 @@ mod tests {
     #[test]
     fn opening_does_not_pay_and_immediate_restart_cannot_pay_again() {
         let (_dir, farm, mut save) = setup("restart");
-        assert_eq!((save.zoom, save.control), (1.0, 0));
+        assert_eq!((save.zoom, save.control), (1.0, 2));
         let p = save.game.current(&farm);
         save.game.plots[p].stock = 1;
         save.control = 2;
@@ -207,6 +217,22 @@ mod tests {
         assert_eq!(restart.checkpoint(later, Some(&farm)).unwrap(), (0, 0));
         assert_eq!(restart.resume(&farm).unwrap(), (0, 0));
         assert_eq!(restart.game, loaded.game);
+    }
+
+    #[test]
+    fn old_control_settings_default_to_joystick_then_new_choice_persists() {
+        let (_dir, farm, save) = setup("old-control");
+        for prior in 0..=2 {
+            let mut record = serde_json::to_value(&save).unwrap();
+            record["version"] = json!(3);
+            record["control"] = json!(prior);
+            fs::write(&save.path, serde_json::to_vec(&record).unwrap()).unwrap();
+            let mut loaded = Save::open(save.path.clone(), &farm).unwrap();
+            assert_eq!(loaded.control, 2);
+            loaded.control = 0;
+            loaded.store().unwrap();
+            assert_eq!(Save::open(save.path.clone(), &farm).unwrap().control, 0);
+        }
     }
 
     #[test]
@@ -301,6 +327,7 @@ mod tests {
         for (field, value) in [
             ("version", json!(VERSION + 1)),
             ("control", json!(3)),
+            ("control", json!(1)),
             ("zoom", json!(0)),
         ] {
             let mut record = serde_json::to_value(&save).unwrap();

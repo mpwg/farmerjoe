@@ -16,6 +16,7 @@ use layout::{Bounds, Layout, Painter};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Zoom(f32),
+    Control(u8),
     Restart,
     Hire(usize, usize),
     UpgradeWorker(usize, usize),

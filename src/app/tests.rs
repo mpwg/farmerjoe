@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::*;
+use crate::game::{Field, Load, WATER};
 use std::path::{Path, PathBuf};
 use winit::{event::TouchPhase::*, keyboard::KeyCode::*};
 
@@ -28,6 +29,103 @@ fn view(name: &str) -> Vec2 {
         serde_json::from_slice(include_bytes!("../../assets/window.json")).unwrap();
     serde_json::from_value(config[name].clone()).unwrap()
 }
+fn advance_route(app: &mut App) {
+    for _ in 0..4800 {
+        app.advance(TICK);
+        if app.input.route.is_empty() {
+            return;
+        }
+    }
+    panic!("Route did not end at {:?}", app.input.route.back());
+}
+fn swipe(app: &mut App, id: u64, way: &[Vec2]) {
+    let pos = |v: &Vec2| app.camera().to_screen(*v);
+    let points: Vec<_> = way.iter().map(pos).collect();
+    app.pointer(id, points[0], Started);
+    for &p in points.iter().skip(1) {
+        app.pointer(id, p, Moved);
+    }
+    app.pointer(id, *points.last().unwrap(), Ended);
+    assert!(!app.input.route.is_empty());
+}
+
+#[test]
+fn drawing_zooming_then_selling_with_mouse_and_touch() {
+    for (name, id) in [("route-mouse", u64::MAX), ("route-touch", 33)] {
+        let (_file, mut app) = session(name);
+        app.apply(Action::Control(0));
+        app.draw();
+        let plot = app.save.game.current(&app.farm);
+        let ripe = app.save.game.plots[plot]
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|&(_, &state)| state == Field::Ripe)
+            .map(|(i, _)| app.farm.field(plot, i))
+            .collect::<Vec<_>>();
+        swipe(&mut app, id, &ripe);
+        let target = app.input.route.clone();
+        let cam = app.camera();
+        let start = cam.to_screen(app.farm.spawn);
+        let end = cam.to_screen(app.farm.seeds(plot));
+        app.pointer(2, start, Started);
+        app.pointer(3, start.midpoint(end), Started);
+        app.pointer(3, end, Moved);
+        app.pointer(3, end, Ended);
+        app.pointer(2, start, Ended);
+        assert!(app.save.zoom > 1.);
+        assert_eq!(app.input.route, target);
+        app.resize(view("minimum_size"));
+        advance_route(&mut app);
+        assert_eq!(app.save.game.load, Load::Harvest(plot, ripe.len() as u32));
+        app.zoom(0.5);
+        let stand = app.farm.stand(plot);
+        swipe(&mut app, id, &[stand]);
+        advance_route(&mut app);
+        assert_eq!(
+            app.save.game.money,
+            app.farm.plots[plot].value * ripe.len() as u64
+        );
+        assert_eq!(app.save.game.load, Load::Empty);
+        let saved = app.save.game.clone();
+        for size in [view("minimum_size"), view("snapshot_size")] {
+            app.resize(size);
+            for _ in 0..3 {
+                let v = app.draw();
+                assert!(!v.is_empty() && v.iter().all(|v| Vec2::from(v.pos).is_finite()));
+            }
+        }
+        assert_eq!(saved, app.save.game, "Rendering changed the farm");
+    }
+}
+
+#[test]
+fn two_water_runs_cover_five_plants_even_when_the_camera_moves() {
+    let (_file, mut app) = session("water-route");
+    app.apply(Action::Control(0));
+    app.draw();
+    let i = app.save.game.current(&app.farm);
+    let n = app.farm.columns;
+    let well = app.farm.well(i);
+    let row: Vec<_> = (0..n).map(|j| app.farm.field(i, j)).collect();
+    app.save.game.plots[i].fields[..n].fill(Field::Seeded(0));
+    app.zoom(0.54);
+    for trip in 0..2 {
+        swipe(&mut app, 1, &[well]);
+        advance_route(&mut app);
+        assert_eq!(app.save.game.load, Load::Water(WATER));
+        swipe(&mut app, 1, &row);
+        advance_route(&mut app);
+        let fields = &app.save.game.plots[i].fields[..n];
+        if trip == 0 {
+            assert_eq!(fields[2], Field::Seeded(2));
+        } else {
+            assert!(fields.iter().all(|f| matches!(f, Field::Growing(_))));
+        }
+        assert_eq!(app.save.game.load, Load::Empty);
+    }
+}
+
 #[test]
 fn joystick_moves_and_stops_for_mouse_and_touch() {
     for (name, id) in [("mouse", u64::MAX), ("touch", 33)] {

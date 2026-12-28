@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::App;
 use glam::Vec2;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use winit::{event::TouchPhase, keyboard::KeyCode};
 
 #[derive(Default, PartialEq)]
@@ -9,11 +9,14 @@ enum Gesture {
     #[default]
     Idle,
     Stick,
+    Draw,
     Pinch,
 }
 
 #[derive(Default)]
 pub(super) struct Input {
+    pub route: VecDeque<Vec2>,
+    pub sketch: VecDeque<Vec2>,
     pub stick: Vec2,
     pub stick_origin: Option<Vec2>,
     keys: HashSet<KeyCode>,
@@ -25,6 +28,7 @@ impl Input {
         self.gesture = Gesture::Idle;
         self.stick = Vec2::ZERO;
         self.stick_origin = None;
+        self.sketch.clear();
         self.touches.clear();
     }
     pub fn direction(&self) -> Vec2 {
@@ -102,13 +106,18 @@ impl App {
                     self.apply(action);
                     return;
                 }
-                self.input.stick_origin = Some(pos);
-                self.input.gesture = Gesture::Stick;
+                if self.save.control == 0 {
+                    self.input.gesture = Gesture::Draw;
+                } else {
+                    self.input.stick_origin = Some(pos);
+                    self.input.gesture = Gesture::Stick;
+                }
             } else {
                 // Pinching zooms and immediately stops joystick movement.
                 self.input.gesture = Gesture::Pinch;
                 self.input.stick = Vec2::ZERO;
                 self.input.stick_origin = None;
+                self.input.sketch.clear();
             }
             self.input.touches.push((id, pos));
         }
@@ -137,6 +146,37 @@ impl App {
                 if phase == Ended && d.length() < self.scene.stick_dead_zone {
                     let at = self.camera().to_world(pos);
                     if self
+                        .save
+                        .game
+                        .plots
+                        .iter()
+                        .enumerate()
+                        .any(|(i, p)| !p.owned && self.farm.contains(i, at))
+                    {
+                        self.stop();
+                        self.hud.land();
+                        return;
+                    }
+                }
+            }
+            Gesture::Draw => {
+                let at = self.camera().to_world(pos);
+                if let Some(i) = self.save.game.owned_at(&self.farm, at) {
+                    let at = self.scene.destination(&self.farm, i, at);
+                    let route = &mut self.input.sketch;
+                    if route
+                        .back()
+                        .is_none_or(|p| at.distance(*p) >= self.scene.route_spacing)
+                    {
+                        route.push_back(at);
+                    } else if phase == Ended {
+                        *route.back_mut().unwrap() = at;
+                    }
+                }
+                if phase == Ended {
+                    if !self.input.sketch.is_empty() {
+                        self.input.route = std::mem::take(&mut self.input.sketch);
+                    } else if self
                         .save
                         .game
                         .plots

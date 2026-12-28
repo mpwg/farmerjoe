@@ -5,7 +5,7 @@ use crate::game::{Farm, Field, Game, LITRES, Load, WATER};
 use glam::Vec2;
 
 impl Painter<'_> {
-    pub fn play(&mut self, game: &Game, farm: &Farm, _control: u8, notice: Option<&str>) {
+    pub fn play(&mut self, game: &Game, farm: &Farm, control: u8, notice: Option<&str>) {
         let l = self.style;
         let p = &l.play;
         let safe = self.screen.inset(l.margin);
@@ -91,7 +91,7 @@ impl Painter<'_> {
             hint.size.x = p.hint.x.min(safe.pos.x + safe.size.x - left);
             hint.pos.x = safe.pos.x + safe.size.x - hint.size.x;
         }
-        let (icon, title, detail) = instruction(game, farm, current);
+        let (icon, title, detail) = instruction(game, farm, current, control);
         self.card(hint, CREAM);
         self.hit(hint, Target::Open(Page::Help { from_pause: false }));
         let body = hint.inset(l.inset);
@@ -106,7 +106,12 @@ impl Painter<'_> {
     }
 }
 
-fn instruction<'a>(game: &Game, farm: &'a Farm, current: usize) -> (&'a str, String, String) {
+fn instruction<'a>(
+    game: &Game,
+    farm: &'a Farm,
+    current: usize,
+    control: u8,
+) -> (&'a str, String, String) {
     let capacity = game.capacity(farm);
     let fields = &game.plots[current].fields;
     let ripe = fields.contains(&Field::Ripe);
@@ -134,7 +139,14 @@ fn instruction<'a>(game: &Game, farm: &'a Farm, current: usize) -> (&'a str, Str
         ),
         Load::Empty => {
             let (icon, line) = if ripe {
-                ("basket", "Lenke Joe zu den reifen Pflanzen.")
+                (
+                    "basket",
+                    if control == 0 {
+                        "Zeichne den Weg zu reifen Pflanzen."
+                    } else {
+                        "Lenke Joe zu den reifen Pflanzen."
+                    },
+                )
             } else if fields.iter().any(|f| matches!(f, Field::Seeded(_))) {
                 ("bucket", "Hol Wasser am Brunnen links.")
             } else if fields

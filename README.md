@@ -24,12 +24,12 @@ An jedem Stand warten bis zu fünf Kunden. Die Sprechblasen zeigen, was noch feh
 | Eingabe | Aktion |
 | --- | --- |
 | WASD oder Pfeiltasten | Joe auf dem Mac direkt bewegen |
-| Auf der Spielfläche drücken und ziehen | Joystick erscheint am Berührungspunkt und bewegt Joe; beim Loslassen bleibt er stehen |
+| Auf der Spielfläche drücken und ziehen | Je nach Einstellung Joe mit dem Joystick bewegen oder einen Weg zeichnen |
 | Mausrad, Trackpad, zwei Finger oder Plus und Minus | Zoomen |
 | Zahnrad, Esc oder Android-Zurück | Pause und Menü |
 | F11 auf dem Mac | Zwischen Fenster und Vollbild wechseln |
 
-Der Joystick erscheint auf der Spielfläche dort, wo du den Touchscreen berührst oder die Maus drückst. Die Anleitung öffnest du über die Anzeige deiner Ladung.
+Unter **Zahnrad → Steuerung** wählst du zwischen Joystick und Wegzeichnung. Der Joystick erscheint dort, wo du den Touchscreen berührst oder die Maus drückst; beim Loslassen bleibt Joe stehen. Bei der Wegzeichnung folgt Joe nach dem Loslassen der gezeichneten Linie. Die Anleitung öffnest du über die Anzeige deiner Ladung.
 
 ## Ausbau
 
