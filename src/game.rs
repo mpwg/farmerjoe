@@ -12,6 +12,7 @@ mod work;
 
 pub(crate) const WATER: u32 = 10;
 pub(crate) const LITRES: u32 = 4;
+const WORKER_CAPACITY: u32 = 1;
 const MAX_CUSTOMERS: usize = 5;
 pub(crate) const MAX_OFFLINE: u64 = 2 * 60 * 60;
 const HZ: u64 = 120;
@@ -35,7 +36,7 @@ pub struct Farm {
     pub reach: f32,
     pub levels: Vec<Level>,
     pub jobs: [String; 4],
-    worker_speed: f32,
+    pub worker_levels: Vec<WorkerLevel>,
     rest: [Vec2; 4],
     customers: Vec<u32>,
     money: u64,
@@ -60,6 +61,13 @@ pub struct Lot {
 pub struct Level {
     pub price: u64,
     pub capacity: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkerLevel {
+    pub price: u64,
+    pub speed: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -107,6 +115,14 @@ pub enum Load {
 pub struct Worker {
     pub pos: Vec2,
     pub load: Load,
+    #[serde(default)]
+    pub level: usize,
+}
+
+impl Worker {
+    pub fn next_level(self, farm: &Farm) -> Option<&WorkerLevel> {
+        farm.worker_levels.get(self.level.checked_add(1)?)
+    }
 }
 
 impl Game {
@@ -185,7 +201,26 @@ impl Game {
         state.workers[job] = Some(Worker {
             pos: lot.center + farm.rest[job],
             load: Load::Empty,
+            level: 0,
         });
+        true
+    }
+
+    pub fn upgrade_worker(&mut self, farm: &Farm, plot: usize, job: usize) -> bool {
+        let Some(state) = self.plots.get_mut(plot).filter(|state| state.owned) else {
+            return false;
+        };
+        let Some(worker) = state.workers.get_mut(job).and_then(Option::as_mut) else {
+            return false;
+        };
+        let Some(next) = worker.next_level(farm) else {
+            return false;
+        };
+        if self.money < next.price {
+            return false;
+        }
+        self.money -= next.price;
+        worker.level += 1;
         true
     }
 
@@ -224,6 +259,33 @@ impl Game {
             self.simulate(farm, TICK);
         }
         self.money - before
+    }
+
+    pub(crate) fn migrate_worker_loads(&mut self) {
+        const OLD_CAPACITY: u32 = 3;
+        for (i, plot) in self.plots.iter_mut().enumerate() {
+            for (job, worker) in plot.workers.iter_mut().enumerate() {
+                let Some(worker) = worker else { continue };
+                match (job, worker.load) {
+                    (0 | 1, Load::Seeds(source, amount))
+                        if source == i && (2..=OLD_CAPACITY).contains(&amount) =>
+                    {
+                        worker.load = Load::Seeds(i, WORKER_CAPACITY);
+                    }
+                    (2, Load::Water(amount)) if (LITRES + 1..=WATER).contains(&amount) => {
+                        worker.load = Load::Water(LITRES);
+                    }
+                    (3, Load::Harvest(source, amount))
+                        if source == i && (2..=OLD_CAPACITY).contains(&amount) =>
+                    {
+                        // Preserve the crop already removed from fields in the old save.
+                        plot.stock = plot.stock.saturating_add(amount - WORKER_CAPACITY);
+                        worker.load = Load::Harvest(i, WORKER_CAPACITY);
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     fn simulate(&mut self, farm: &Farm, dt: f32) {
@@ -297,7 +359,8 @@ impl Game {
                     ensure!(
                         plot.sold >= lot.unlock[job]
                             && farm.contains(i, worker.pos)
-                            && worker.load.valid(i, farm.levels[0].capacity, Some(job)),
+                            && worker.level < farm.worker_levels.len()
+                            && worker.load.valid(i, WORKER_CAPACITY, Some(job)),
                         "{}: Ungültiger Mitarbeiter {}",
                         lot.id,
                         farm.jobs[job]
@@ -378,7 +441,10 @@ impl Load {
             Self::Seeds(i, n) => {
                 (works_as(0) || works_as(1)) && i == plot && (1..=capacity).contains(&n)
             }
-            Self::Water(n) => works_as(2) && (1..=WATER).contains(&n),
+            Self::Water(n) => {
+                let capacity = if job.is_some() { LITRES } else { WATER };
+                works_as(2) && (1..=capacity).contains(&n)
+            }
             Self::Harvest(i, n) => works_as(3) && i == plot && (1..=capacity).contains(&n),
         }
     }

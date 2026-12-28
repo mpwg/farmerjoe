@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use glam::Vec2;
 
-use super::{Farm, Field, Game, LITRES, Load, Plot, WATER, Worker};
+use super::{Farm, Field, Game, LITRES, Load, Plot, WATER, WORKER_CAPACITY, Worker};
 
 impl Game {
     pub(super) fn visit(&mut self, farm: &Farm, dt: f32, target: Option<Vec2>) {
@@ -114,11 +114,19 @@ impl Plot {
     }
 
     pub(super) fn work(&mut self, farm: &Farm, plot: usize, dt: f32) {
-        let capacity = farm.levels[0].capacity;
         for job in 0..self.workers.len() {
             let Some(mut worker) = self.workers[job] else {
                 continue;
             };
+            let distance = farm.worker_levels[worker.level].speed * dt;
+            if matches!(worker.load, Load::Harvest(..)) {
+                if worker.walk(farm.stand(plot), distance) {
+                    self.deliver(&mut worker.load, plot);
+                }
+                self.workers[job] = Some(worker);
+                continue;
+            }
+
             let nearest = self
                 .fields
                 .iter()
@@ -132,23 +140,16 @@ impl Plot {
                         .total_cmp(&worker.pos.distance_squared(*b))
                 });
 
-            let distance = farm.worker_speed * dt;
-            if let Load::Harvest(_, amount) = worker.load
-                && (amount >= capacity || nearest.is_none())
-            {
-                if worker.walk(farm.stand(plot), distance) {
-                    self.deliver(&mut worker.load, plot);
-                }
-            } else if let Some((field, pos)) = nearest {
+            if let Some((field, pos)) = nearest {
                 match (job, worker.load) {
                     (0 | 1, Load::Empty) => {
                         if worker.walk(farm.seeds(plot), distance) {
-                            worker.load = Load::Seeds(plot, capacity);
+                            worker.load = Load::Seeds(plot, WORKER_CAPACITY);
                         }
                     }
                     (2, Load::Empty) => {
                         if worker.walk(farm.well(plot), distance) {
-                            worker.load = Load::Water(WATER);
+                            worker.load = Load::Water(LITRES);
                         }
                     }
                     _ => {
@@ -156,7 +157,7 @@ impl Plot {
                             self.fields[field].tend(
                                 &mut worker.load,
                                 plot,
-                                capacity,
+                                WORKER_CAPACITY,
                                 farm.growth(plot),
                             );
                         }

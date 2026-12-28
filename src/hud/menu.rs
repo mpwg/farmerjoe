@@ -230,15 +230,29 @@ impl Painter<'_> {
             .enumerate()
         {
             let row = rows.at(row_index + 1);
-            if plot.workers[j].is_some() {
-                self.entry(
-                    row,
-                    icons[j],
-                    name,
-                    "Arbeitet auf diesem Grundstück",
-                    Badge::Selected("Im Team"),
-                    Target::Block,
-                );
+            if let Some(worker) = plot.workers[j] {
+                let level = worker.level + 1;
+                let (detail, badge, target) = match worker.next_level(farm) {
+                    Some(next) if game.money >= next.price => (
+                        format!("Stufe {level} · Tempo erhöhen"),
+                        Badge::Price(next.price),
+                        Target::Apply(Action::UpgradeWorker(i, j)),
+                    ),
+                    Some(next) => (
+                        format!(
+                            "Stufe {level} · Noch {} nötig",
+                            money(next.price - game.money)
+                        ),
+                        Badge::Price(next.price),
+                        Target::Block,
+                    ),
+                    None => (
+                        format!("Stufe {level} · Höchstes Tempo"),
+                        Badge::Selected("Im Team"),
+                        Target::Block,
+                    ),
+                };
+                self.entry(row, icons[j], name, &detail, badge, target);
                 continue;
             }
             let price = lot.wages[j];

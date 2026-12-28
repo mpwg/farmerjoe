@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::{Farm, Game, MAX_OFFLINE};
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +45,10 @@ impl Save {
             Err(err) => return Err(err).with_context(|| format!("{} öffnen", path.display())),
         };
         save.path = path;
+        if save.version == 1 {
+            save.game.migrate_worker_loads();
+            save.version = VERSION;
+        }
         save.check_settings()?;
         save.game
             .validate(farm)
@@ -130,6 +134,7 @@ fn replace(path: &Path, data: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::{LITRES, Load, WATER};
     use serde_json::json;
 
     struct Directory(PathBuf);
@@ -193,6 +198,52 @@ mod tests {
         assert_eq!(restart.checkpoint(later, Some(&farm)).unwrap(), (0, 0));
         assert_eq!(restart.resume(&farm).unwrap(), (0, 0));
         assert_eq!(restart.game, loaded.game);
+    }
+
+    #[test]
+    fn old_workers_keep_their_jobs_and_harvest_when_the_save_is_upgraded() {
+        let (_dir, farm, mut save) = setup("old-staff");
+        let p = save.game.current(&farm);
+        let lot = &farm.plots[p];
+        save.game.plots[p].sold = lot.unlock[3];
+        save.game.money = lot.wages.iter().sum();
+        for job in 1..=3 {
+            assert!(save.game.hire(&farm, p, job));
+        }
+        let mut record = serde_json::to_value(&save).unwrap();
+        record["version"] = json!(1);
+        let workers = record["game"]["plots"][p]["workers"]
+            .as_array_mut()
+            .unwrap();
+        for (job, load) in [
+            (1, Load::Seeds(p, 3)),
+            (2, Load::Water(WATER)),
+            (3, Load::Harvest(p, 3)),
+        ] {
+            let worker = workers[job].as_object_mut().unwrap();
+            worker.remove("level");
+            worker.insert("load".to_owned(), json!(load));
+        }
+        fs::write(&save.path, serde_json::to_vec(&record).unwrap()).unwrap();
+
+        let mut loaded = Save::open(save.path.clone(), &farm).unwrap();
+        let plot = &loaded.game.plots[p];
+        assert_eq!(plot.stock, 2);
+        for (job, load) in [
+            (1, Load::Seeds(p, 1)),
+            (2, Load::Water(LITRES)),
+            (3, Load::Harvest(p, 1)),
+        ] {
+            let worker = plot.workers[job].unwrap();
+            assert_eq!(worker.level, 0);
+            assert_eq!(worker.load, load);
+        }
+        loaded.game.money = farm.worker_levels[1].price;
+        assert!(loaded.game.upgrade_worker(&farm, p, 3));
+        loaded.store().unwrap();
+        let restored = Save::open(save.path, &farm).unwrap();
+        assert_eq!(restored.version, VERSION);
+        assert_eq!(restored.game, loaded.game);
     }
 
     #[test]

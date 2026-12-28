@@ -25,10 +25,7 @@ impl Farm {
             "Ungültige Grundstücksgröße, Feldgröße oder Reichweite"
         );
         ensure!(
-            self.speed > 0.0
-                && self.speed.is_finite()
-                && self.worker_speed > 0.0
-                && self.worker_speed.is_finite(),
+            self.speed > 0.0 && self.speed.is_finite(),
             "Ungültige Laufgeschwindigkeit"
         );
         ensure!(
@@ -53,6 +50,20 @@ impl Farm {
                     .windows(2)
                     .all(|p| p[1].price > 0 && p[1].capacity > p[0].capacity),
             "Ungültige Tragstufen"
+        );
+        ensure!(
+            self.worker_levels
+                .first()
+                .is_some_and(|level| level.price == 0 && level.speed > 0.0)
+                && self
+                    .worker_levels
+                    .iter()
+                    .all(|level| level.speed.is_finite())
+                && self
+                    .worker_levels
+                    .windows(2)
+                    .all(|pair| pair[1].price > pair[0].price && pair[1].speed > pair[0].speed),
+            "Ungültige Personalstufen"
         );
         ensure!(
             self.plots.iter().filter(|lot| lot.price == 0).count() == 1,

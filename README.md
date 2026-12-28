@@ -39,7 +39,7 @@ Der Joystick erscheint auf der Spielfläche dort, wo du den Touchscreen berührs
 | Mais | 120 | 8 | 18 s | 40 / 70 / 125 |
 | Karotten | 240 | 12 | 12 s | 55 / 85 / 150 |
 
-Unter **Personal** stellst du Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Über **Tragkraft** erhöhst du das Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Wasser bleibt bei zehn Litern.
+Unter **Personal** stellst du Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Säer und Erntehelfer tragen ein Stück, Bewässerer bis zu vier Liter. Für 80 und 200 Münzen kannst du jede Person einzeln schneller machen. Über **Tragkraft** erhöhst du Joes Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Er kann zehn Liter Wasser tragen.
 
 Die App speichert alle fünf Spielsekunden, nach Käufen, beim Wechsel in den Hintergrund und beim Beenden. Sie rechnet beim Fortsetzen höchstens zwei Stunden mit den tatsächlich eingestellten Mitarbeitern ab. Im Pausenmenü steht die Simulation still. Ein Neustart über **Neues Spiel** erfordert eine Bestätigung.
 

@@ -223,6 +223,76 @@ fn upgrades_are_paid_once_and_invalid_indices_have_no_effect() {
 }
 
 #[test]
+fn upgraded_workers_move_faster_and_still_carry_one_load() {
+    let farm = farm();
+    let mut game = Game::new(&farm);
+    let p = farm.start();
+    assert!(!game.upgrade_worker(&farm, p, 1));
+    staff(&mut game, &farm, p);
+    game.money = farm.worker_levels[1].price - 1;
+    assert!(!game.upgrade_worker(&farm, p, 1));
+    assert!(!game.upgrade_worker(&farm, p, usize::MAX));
+    assert!(!game.upgrade_worker(&farm, usize::MAX, 1));
+
+    let mut basic = game.clone();
+    let start = game.plots[p].workers[1].unwrap().pos;
+    game.money = farm.worker_levels[1..]
+        .iter()
+        .map(|level| level.price)
+        .sum();
+    for level in 1..farm.worker_levels.len() {
+        assert!(game.upgrade_worker(&farm, p, 1));
+        assert_eq!(game.plots[p].workers[1].unwrap().level, level);
+    }
+    assert_eq!(game.money, 0);
+    assert!(!game.upgrade_worker(&farm, p, 1));
+    assert_eq!(game.plots[p].workers[2].unwrap().level, 0);
+    basic.step(&farm, 0.1, None);
+    game.step(&farm, 0.1, None);
+    let traveled = |game: &Game| game.plots[p].workers[1].unwrap().pos.distance(start);
+    assert!(traveled(&game) > traveled(&basic));
+    assert!(traveled(&basic) < 0.14);
+
+    let max = farm.worker_levels.len() - 1;
+    let plot = &mut game.plots[p];
+    plot.fields.fill(Field::Empty);
+    plot.fields[1] = Field::Seeded(0);
+    plot.fields[3..5].fill(Field::Ripe);
+    for (job, pos) in [(1, farm.seeds(p)), (2, farm.well(p)), (3, farm.field(p, 3))] {
+        plot.workers[job] = Some(Worker {
+            pos,
+            load: Load::Empty,
+            level: max,
+        });
+    }
+    game.step(&farm, TICK, None);
+    let loads = game.plots[p]
+        .workers
+        .map(|worker| worker.map(|worker| worker.load));
+    assert_eq!(
+        loads,
+        [
+            None,
+            Some(Load::Seeds(p, 1)),
+            Some(Load::Water(LITRES)),
+            Some(Load::Harvest(p, 1)),
+        ]
+    );
+    game.validate(&farm).unwrap();
+
+    let sold = game.plots[p].sold;
+    for _ in 0..10 * HZ {
+        game.step(&farm, TICK, None);
+        if game.plots[p].sold > sold {
+            break;
+        }
+    }
+    assert_eq!(game.plots[p].sold, sold + 1);
+    assert_eq!(game.plots[p].fields[4], Field::Ripe);
+    assert_eq!(game.plots[p].workers[3].unwrap().load, Load::Empty);
+}
+
+#[test]
 fn automation_survives_reload_and_offline_time_is_capped_without_moving_joe() {
     let farm = farm();
     let mut game = Game::new(&farm);
@@ -273,6 +343,7 @@ fn corrupt_progress_is_rejected() {
         g.plots[p].workers[0] = Some(Worker {
             pos: g.joe,
             load: Load::Empty,
+            level: 0,
         })
     });
 }
@@ -352,6 +423,7 @@ fn last_watering(farm: &Farm) -> Game {
     plot.workers[2] = Some(Worker {
         pos: farm.field(p, 0),
         load: Load::Water(2),
+        level: 0,
     });
     game.load = Load::Water(10);
     game
@@ -389,9 +461,10 @@ fn old_plowed_fields_and_hired_workers_remain_usable() {
     game.plots[p].workers[0] = Some(Worker {
         pos: farm.seeds(p),
         load: Load::Empty,
+        level: 0,
     });
     game.validate(&farm).unwrap();
-    game.offline(&farm, 60);
+    game.offline(&farm, 120);
     assert!(
         game.plots[p]
             .fields

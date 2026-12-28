@@ -18,6 +18,7 @@ pub enum Action {
     Zoom(f32),
     Restart,
     Hire(usize, usize),
+    UpgradeWorker(usize, usize),
     Upgrade,
     Buy(usize),
     None,

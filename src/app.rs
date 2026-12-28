@@ -123,6 +123,12 @@ impl App {
                     self.hud.message(&format!("{} eingestellt.", f.jobs[job]));
                 }
             }
+            Action::UpgradeWorker(plot, job) => {
+                if g.upgrade_worker(f, plot, job) {
+                    self.hud
+                        .message(&format!("{} läuft jetzt schneller.", f.jobs[job]));
+                }
+            }
             Action::Buy(plot) => {
                 if g.buy(f, plot) {
                     self.hud

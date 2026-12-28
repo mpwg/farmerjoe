@@ -201,3 +201,31 @@ fn sales_money_and_ownership_gate_purchases() {
         assert!(!enabled(&mut hud, &game));
     }
 }
+
+#[test]
+fn staff_menu_offers_the_next_affordable_upgrade_until_maximum_level() {
+    let (mut hud, farm, mut game, window) = setup();
+    let mut canvas = Canvas::test(window.minimum_size);
+    let i = game.current(&farm);
+    let job = 1;
+    game.plots[i].sold = farm.plots[i].unlock[job];
+    game.money = farm.plots[i].wages[job];
+    assert!(game.hire(&farm, i, job));
+    let action = Action::UpgradeWorker(i, job);
+    let target = Target::Apply(action);
+    for next in &farm.worker_levels[1..] {
+        hud.open(Page::Staff(i));
+        game.money = next.price - 1;
+        hud.draw(&mut canvas, &game, &farm, 0);
+        assert!(!hud.hits.iter().any(|(_, t)| *t == target));
+        game.money += 1;
+        hud.draw(&mut canvas, &game, &farm, 0);
+        let at = button(&hud, target).center();
+        assert_eq!(hud.press(at), Some(action));
+        assert!(game.upgrade_worker(&farm, i, job));
+    }
+    hud.open(Page::Staff(i));
+    game.money = u64::MAX;
+    hud.draw(&mut canvas, &game, &farm, 0);
+    assert!(!hud.hits.iter().any(|(_, t)| *t == target));
+}
