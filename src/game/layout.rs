@@ -87,7 +87,7 @@ impl Farm {
                 lot.id
             );
             ensure!(
-                (10.0..=20.0).contains(&lot.growth)
+                (10.0..=120.0).contains(&lot.growth)
                     && lot.value > 0
                     && lot.unlock.windows(2).all(|pair| pair[0] < pair[1])
                     && !lot.wages.contains(&0),

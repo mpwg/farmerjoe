@@ -11,9 +11,9 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
-use crate::game::{Farm, Game, MAX_OFFLINE};
+use crate::game::{Farm, Field, Game, MAX_OFFLINE};
 
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +47,15 @@ impl Save {
         save.path = path;
         if save.version == 1 {
             save.game.migrate_worker_loads();
+            save.version = 2;
+        }
+        if save.version == 2 {
+            // Growth takes three times as long. Keep each field's progress.
+            for field in save.game.plots.iter_mut().flat_map(|plot| &mut plot.fields) {
+                if let Field::Growing(remaining) = field {
+                    *remaining *= 3.0;
+                }
+            }
             save.version = VERSION;
         }
         save.check_settings()?;
@@ -212,6 +221,8 @@ mod tests {
         }
         let mut record = serde_json::to_value(&save).unwrap();
         record["version"] = json!(1);
+        record["game"]["plots"][p]["fields"][8] = json!(Field::Growing(16.0));
+        record["game"]["plots"][p]["fields"][9] = json!(Field::Growing(8.0));
         let workers = record["game"]["plots"][p]["workers"]
             .as_array_mut()
             .unwrap();
@@ -228,6 +239,7 @@ mod tests {
 
         let mut loaded = Save::open(save.path.clone(), &farm).unwrap();
         let plot = &loaded.game.plots[p];
+        assert_eq!(plot.fields, save.game.plots[p].fields);
         assert_eq!(plot.stock, 2);
         for (job, load) in [
             (1, Load::Seeds(p, 1)),
@@ -243,6 +255,24 @@ mod tests {
         loaded.store().unwrap();
         let restored = Save::open(save.path, &farm).unwrap();
         assert_eq!(restored.version, VERSION);
+        assert_eq!(restored.game, loaded.game);
+    }
+
+    #[test]
+    fn existing_crops_keep_their_relative_progress_through_reload() {
+        let (_dir, farm, mut save) = setup("old-growth");
+        let p = save.game.current(&farm);
+        save.version = 2;
+        save.game.plots[p].fields[8] = Field::Growing(12.0);
+        save.game.plots[p].fields[9] = Field::Growing(1.0);
+        fs::write(&save.path, serde_json::to_vec(&save).unwrap()).unwrap();
+
+        let mut loaded = Save::open(save.path.clone(), &farm).unwrap();
+        let fields = &loaded.game.plots[p].fields;
+        assert_eq!(fields[..8], save.game.plots[p].fields[..8]);
+        assert_eq!(fields[8..], [Field::Growing(36.0), Field::Growing(3.0)]);
+        loaded.store().unwrap();
+        let restored = Save::open(save.path, &farm).unwrap();
         assert_eq!(restored.game, loaded.game);
     }
 

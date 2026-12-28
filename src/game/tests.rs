@@ -82,7 +82,13 @@ fn from_bare_soil_to_ripe_crop_with_a_partial_watering_and_a_refill() {
     walk(&mut game, &farm, third);
     assert_eq!(game.load, Load::Empty);
     assert!(matches!(game.plots[p].fields[2], Field::Growing(t) if t > farm.growth(p)-1.0));
-    game.step(&farm, farm.growth(p), None);
+    game.step(&farm, farm.growth(p) * 0.5, None);
+    assert!(
+        game.plots[p].fields[..3]
+            .iter()
+            .all(|field| matches!(field, Field::Growing(_)))
+    );
+    game.step(&farm, farm.growth(p) * 0.5, None);
     assert_eq!(game.plots[p].fields[..3], [Field::Ripe; 3]);
     assert_eq!(game.load, Load::Empty);
 }

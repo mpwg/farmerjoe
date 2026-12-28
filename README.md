@@ -35,9 +35,9 @@ Der Joystick erscheint auf der Spielfläche dort, wo du den Touchscreen berührs
 
 | Grundstück | Kaufpreis | Münzen pro Stück | Reifezeit ab 4 Litern | Verkäufe für Säer / Bewässerer / Erntehelfer |
 | --- | ---: | ---: | ---: | --- |
-| Weizen | Start | 5 | 16 s | 25 / 50 / 100 |
-| Mais | 120 | 8 | 18 s | 40 / 70 / 125 |
-| Karotten | 240 | 12 | 12 s | 55 / 85 / 150 |
+| Weizen | Start | 5 | 48 s | 25 / 50 / 100 |
+| Mais | 120 | 8 | 54 s | 40 / 70 / 125 |
+| Karotten | 240 | 12 | 36 s | 55 / 85 / 150 |
 
 Unter **Personal** stellst du Säer, Bewässerer und Erntehelfer gegen eine einmalige Zahlung ein. Jede Person bleibt auf dem ausgewählten Grundstück. Säer und Erntehelfer tragen ein Stück, Bewässerer bis zu vier Liter. Für 80 und 200 Münzen kannst du jede Person einzeln schneller machen. Über **Tragkraft** erhöhst du Joes Limit für Ernte und Saatgut von drei auf fünf, acht und zehn Stück. Er kann zehn Liter Wasser tragen.
 

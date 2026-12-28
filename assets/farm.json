@@ -19,7 +19,7 @@
   "rest": [[-3.85, 2.5], [-2.1, -1.25], [-4.9, -0.3], [1.13, -0.48]],
   "initial": [
     {"Seeded": 0}, {"Seeded": 2}, "Ripe", "Ripe", "Ripe",
-    "Empty", "Empty", "Empty", {"Growing": 16}, {"Growing": 8}
+    "Empty", "Empty", "Empty", {"Growing": 48}, {"Growing": 24}
   ],
   "money": 0,
   "customers": [1, 2],
@@ -33,17 +33,17 @@
   "plots": [
     {
       "id": "wheat", "name": "Weizen", "center": [0, 0],
-      "price": 0, "value": 5, "growth": 16,
+      "price": 0, "value": 5, "growth": 48,
       "unlock": [10, 25, 50, 100], "wages": [30, 65, 120, 200]
     },
     {
       "id": "corn", "name": "Mais", "center": [14, 0],
-      "price": 120, "value": 8, "growth": 18,
+      "price": 120, "value": 8, "growth": 54,
       "unlock": [20, 40, 70, 125], "wages": [60, 110, 180, 350]
     },
     {
       "id": "carrot", "name": "Karotten", "center": [0, 10],
-      "price": 240, "value": 12, "growth": 12,
+      "price": 240, "value": 12, "growth": 36,
       "unlock": [30, 55, 85, 150], "wages": [90, 160, 300, 480]
     }
   ]
